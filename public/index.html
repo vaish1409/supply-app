@@ -1,212 +1,159 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bulk & Institutional Supply — Order Catalog</title>
-<link rel="stylesheet" href="/css/styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rana Catalogue — Bulk &amp; institutional supply</title>
+<meta name="description" content="Tell us how many people you are supplying. Quantities and prices are worked out for every item, you get a quote, approve it, then pay.">
+<meta name="theme-color" content="#3f4a2a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233f4a2a'/%3E%3Ctext x='16' y='24' font-family='Arial' font-weight='800' font-size='22' text-anchor='middle' fill='%23fcfaf4'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/bricolage-grotesque-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.Rana)document.documentElement.classList.remove('js')},3000)</script>
+<link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
+<header id="site-header"></header>
 
-<nav class="nav">
-  <div class="wrap nav-inner">
-    <div class="brand" onclick="document.getElementById('top').scrollIntoView({behavior:'smooth'})">
-      <div class="brand-mark">SC</div>
-      <div>
-        <div class="brand-name">Bulk &amp; Institutional Supply</div>
-        <div class="brand-sub">CATALOG · ORDER · DELIVER</div>
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <span class="tag" data-reveal="fade">Bulk &amp; institutional supply</span>
+        <h1>
+          <span data-reveal="word" style="--d:120ms">Supply</span>
+          <span data-reveal="word" style="--d:180ms">for</span>
+          <span data-reveal="word" style="--d:240ms">every</span>
+          <span class="hl" data-reveal="word" style="--d:300ms">headcount.</span>
+        </h1>
+        <p class="hero-lede" data-reveal="fade" style="--d:420ms">Tell us how many people you are supplying. Quantities and prices are worked out for every item, you get a quote, and you pay only after you approve it.</p>
+        <div class="hero-ctas" data-reveal="fade" style="--d:660ms">
+          <a class="btn btn-primary" href="/catalog.html">Browse the catalog <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="btn btn-secondary" href="/requirement.html">Request a quote</a>
+        </div>
+        <ul class="hero-checks" data-reveal="fade" style="--d:760ms">
+          <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Quote before payment</li>
+          <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>COD, online or advance</li>
+          <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>GST details captured</li>
+        </ul>
       </div>
-    </div>
-    <div class="nav-links">
-      <a class="nav-link" href="#catalog">Catalog</a>
-      <a class="nav-link" href="#how">How it works</a>
-      <a class="nav-link" href="#trust">Trust &amp; GST</a>
-      <a class="nav-link" href="/admin.html">Admin</a>
-    </div>
-    <button class="btn btn-outline cart-fab" onclick="toggleCart(true)">
-      Manifest <span class="cart-badge" id="cartCount">0</span>
-    </button>
-  </div>
-</nav>
 
-<header id="top" class="hero">
-  <div class="wrap">
-    <div class="eyebrow">REQUISITION-GRADE ORDERING</div>
-    <h1>Supply for<br><span class="accent">any</span> headcount.</h1>
-    <p>Upload what you supply once. Buyers say how many people it's for — rations, apparel, gear — and quantities &amp; pricing calculate instantly.</p>
-    <div class="hero-actions">
-      <a href="#catalog" class="btn btn-gold">Browse the catalog</a>
-      <a href="#how" class="btn btn-outline">How ordering works</a>
+      <div class="calc" data-reveal="right" style="--d:300ms">
+        <div class="badge-float quote"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Quote first, pay later</div>
+        <div class="badge-float gst"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.3-2.9 7.6-7 9.5-4.1-1.9-7-5.2-7-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>GST invoice</div>
+        <div class="calc-card">
+          <label class="calc-q" for="calc-people">How many people are you supplying?</label>
+          <div class="calc-big"><input id="calc-people" type="number" min="1" inputmode="numeric" value="180"><span>people</span></div>
+          <input class="range" id="calc-range" type="range" min="10" max="1000" step="10" value="180" aria-label="Number of people">
+          <div class="presets" id="calc-presets" role="group" aria-label="Quick headcounts"></div>
+          <div class="calc-lines" id="calc-lines" aria-live="polite"></div>
+          <div class="calc-total"><span class="lbl">Indicative total</span><b id="calc-total">₹ 0</b></div>
+          <button class="btn btn-accent btn-block" id="calc-add" type="button" disabled>Add all to requirement <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <p class="calc-note">Indicative only. Your quote is confirmed before you pay.</p>
+        </div>
+      </div>
     </div>
+  </section>
 
-    <!-- Signature element: bold scale slider -->
-    <div class="scale-panel reveal in">
-      <div class="scale-label">DRAG TO SET PERSONNEL COUNT</div>
-      <div class="scale-number" id="scaleNumber">500</div>
-      <input type="range" id="scaleSlider" min="1" max="10000" value="500" oninput="updateScale()">
-      <div class="scale-range-labels"><span>1</span><span>10,000+</span></div>
-      <div class="scale-grid">
-        <div><div class="scale-stat-label">RICE (0.25 kg/person)</div><div class="scale-stat-value" id="scaleRice">125 kg</div></div>
-        <div><div class="scale-stat-label">FIELD CAPS (1/person)</div><div class="scale-stat-value" id="scaleCaps">500 units</div></div>
-        <div><div class="scale-stat-label">FIRST-AID KITS (0.1/person)</div><div class="scale-stat-value" id="scaleKits">50 kits</div></div>
-        <div><div class="scale-stat-label">ESTIMATED TOTAL</div><div class="scale-stat-value" id="scaleTotal">₹ 1,49,750</div></div>
-      </div>
-    </div>
-  </div>
-</header>
-
-<section id="how">
-  <div class="wrap">
-    <div class="section-head reveal">
-      <div>
-        <div class="eyebrow">PROCESS</div>
-        <h2 class="section-title">Three steps.<br>One link.</h2>
-      </div>
-    </div>
-    <div class="how-grid reveal">
-      <div class="how-card">
-        <div class="how-num">01</div>
-        <h3>State the headcount</h3>
-        <p>Enter how many people an item needs to cover. Quantities and pricing calculate instantly against per-person rules set on each item.</p>
-      </div>
-      <div class="how-card">
-        <div class="how-num">02</div>
-        <h3>Build the manifest</h3>
-        <p>Add rations, apparel, and gear to one order. Large orders can move to invoicing instead of instant checkout.</p>
-      </div>
-      <div class="how-card">
-        <div class="how-num">03</div>
-        <h3>Pay &amp; confirm</h3>
-        <p>Cash on delivery, online, or advance-plus-balance. Every order gets a requisition number for tracking.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="catalog">
-  <div class="wrap">
-    <div class="section-head reveal">
-      <div>
-        <div class="eyebrow">CATALOG</div>
-        <h2 class="section-title">Everything<br>on offer.</h2>
-      </div>
-      <div class="chips" id="chips"></div>
-    </div>
-    <div class="grid" id="productGrid"></div>
-    <div class="empty" id="emptyState" style="display:none">
-      <div class="display" style="font-size:22px">No items yet</div>
-      <p>Items added from the admin panel will appear here.</p>
-    </div>
-  </div>
-</section>
-
-<section id="trust">
-  <div class="wrap trust-grid">
-    <div class="reveal">
-      <div class="eyebrow">TRUST &amp; VERIFICATION</div>
-      <h2 class="section-title" style="margin-bottom:24px">Built for<br>institutional buying.</h2>
-      <p style="color:var(--muted); line-height:1.7; margin-bottom:24px;">Canteens, units, and quartermasters order differently from individual shoppers. Larger orders can route to invoicing with GST details and advance payment, while smaller repeat orders check out instantly.</p>
-      <ul class="trust-list">
-        <li><span class="mark">→</span><span>GST details captured per order for invoicing</span></li>
-        <li><span class="mark">→</span><span>Organization &amp; contact details captured at checkout</span></li>
-        <li><span class="mark">→</span><span>Delivery date and special instructions per order</span></li>
-        <li><span class="mark">→</span><span>Formal tenders route through official channels (e.g. GeM) — this catalog is for direct &amp; repeat orders</span></li>
+  <section class="value-strip" aria-label="Why buy here">
+    <div class="wrap">
+      <ul>
+        <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.3-2.9 7.6-7 9.5-4.1-1.9-7-5.2-7-9.5V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>Quote before payment</li>
+        <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>GST details on every order</li>
+        <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h11v9H3zM14 10h4l3 3v2.5h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>Delivered to your address</li>
+        <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M17.5 14c2.2.2 3.8 1.9 3.8 4.2"/></svg>Quantities built around headcount</li>
       </ul>
     </div>
-    <div class="reveal pay-card">
-      <h3 style="font-size:20px; margin-bottom:20px;">Payment options</h3>
-      <div class="pay-row"><span>Cash on delivery</span><span>Local / trusted orders</span></div>
-      <div class="pay-row"><span>Online — UPI / card</span><span>Instant checkout</span></div>
-      <div class="pay-row"><span>Advance + balance</span><span>Large bulk orders</span></div>
+  </section>
+
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="section-head" data-reveal="up">
+        <div><span class="eyebrow">How it works</span><h2 class="h2">Four steps from headcount to delivery.</h2></div>
+      </div>
+      <div class="steps">
+        <article class="step" data-reveal="up">
+          <div class="step-top"><span class="step-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M17.5 14c2.2.2 3.8 1.9 3.8 4.2"/></svg></span><span class="step-num">01</span></div>
+          <h3>Set a headcount</h3><p>Say how many people you are supplying. The quantity for every item is calculated for you.</p>
+        </article>
+        <article class="step" data-reveal="up">
+          <div class="step-top"><span class="step-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5h6v3H9zM8.5 12h7M8.5 16h5"/></svg></span><span class="step-num">02</span></div>
+          <h3>Send your requirement</h3><p>Add the items you need and your delivery details. Nothing is charged at this stage.</p>
+        </article>
+        <article class="step" data-reveal="up">
+          <div class="step-top"><span class="step-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span><span class="step-num">03</span></div>
+          <h3>Approve your quote</h3><p>We review your requirement and send a quote. You approve it once you are happy with the price.</p>
+        </article>
+        <article class="step step--dark" data-reveal="up">
+          <div class="step-top"><span class="step-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h11v9H3zM14 10h4l3 3v2.5h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span><span class="step-num">04</span></div>
+          <h3>Pay and receive</h3><p>Pay by cash on delivery, online, or advance plus balance. Your order is then dispatched.</p>
+        </article>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<footer>
-  <div class="wrap footer-inner">
-    <div class="brand">
-      <div class="brand-mark">SC</div>
-      <div class="mono" style="font-size:12px; color:var(--muted)">© <span id="year"></span> — Replace with business name &amp; contact details.</div>
+  <section class="section section--paper" id="categories">
+    <div class="wrap">
+      <div class="section-head" data-reveal="up">
+        <div><span class="eyebrow">Catalog</span><h2 class="h2">Shop by category.</h2></div>
+        <a class="btn btn-secondary" href="/catalog.html">View full catalog <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <div class="tiles" id="tiles" style="min-height:260px"></div>
     </div>
-    <a href="/admin.html" class="mono" style="font-size:12px; color:var(--muted)">Admin panel →</a>
-  </div>
-</footer>
+  </section>
 
-<div id="scrim" class="scrim" onclick="toggleCart(false)"></div>
-<aside id="drawer" class="drawer">
-  <div class="drawer-head">
-    <div class="display" style="font-size:20px">Manifest</div>
-    <button onclick="toggleCart(false)" class="btn-outline" style="border:none; background:none; font-size:20px; cursor:pointer; color:var(--muted);">✕</button>
-  </div>
-  <div class="drawer-body" id="cartItems"></div>
-  <div class="drawer-foot">
-    <div class="summary-row"><span>Items</span><span id="cartItemCount">0</span></div>
-    <div class="summary-row summary-total"><span>Total</span><span id="cartTotal">₹ 0</span></div>
-    <button class="btn btn-gold btn-block" onclick="openCheckout()">Proceed to checkout</button>
-  </div>
-</aside>
-
-<!-- CHECKOUT MODAL -->
-<div id="checkoutScrim" class="modal-scrim">
-  <div class="modal">
-    <div class="step-dots">
-      <span class="dot active" id="dot1"></span><span class="dot" id="dot2"></span><span class="dot" id="dot3"></span>
-      <span class="step-label" id="stepLabel">STEP 1 OF 3 — DELIVERY</span>
-    </div>
-
-    <div id="step1">
-      <h3 class="display" style="font-size:24px; margin-bottom:20px;">Delivery details</h3>
-      <div class="form-grid">
-        <div class="field"><label>Organization / unit name</label><input id="orgName" placeholder="e.g. 4th Battalion Canteen"></div>
-        <div class="field"><label>Contact person *</label><input id="contactName" placeholder="Full name"></div>
-        <div class="field"><label>Phone *</label><input id="contactPhone" placeholder="10-digit mobile"></div>
-        <div class="field"><label>Delivery address *</label><textarea id="deliveryAddr" rows="2" placeholder="Full delivery address"></textarea></div>
-        <div class="form-grid two">
-          <div class="field"><label>Requested date</label><input id="deliveryDate" type="date"></div>
-          <div class="field"><label>GSTIN (optional)</label><input id="gstin" placeholder="For invoice"></div>
+  <section class="section" id="featured">
+    <div class="wrap">
+      <div class="section-head" data-reveal="up">
+        <div><span class="eyebrow">Featured</span><h2 class="h2">Pick an item. Set a headcount.</h2></div>
+        <div class="carousel-nav" id="feat-nav">
+          <button class="carousel-btn prev" type="button" aria-label="Previous items" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <button class="carousel-btn next" type="button" aria-label="Next items"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </div>
-        <div class="field"><label>Special instructions</label><input id="specialInstr" placeholder="Split delivery, gate access, etc."></div>
       </div>
-      <div class="error-msg" id="step1Error"></div>
-      <button class="btn btn-gold btn-block" style="margin-top:20px" onclick="validateStep1()">Continue to payment</button>
-    </div>
-
-    <div id="step2" style="display:none">
-      <h3 class="display" style="font-size:24px; margin-bottom:20px;">Payment method</h3>
-      <div style="display:flex; flex-direction:column; gap:12px;">
-        <label class="pay-option"><input type="radio" name="pay" value="cod" checked><div><div class="t">Cash on delivery</div><div class="d">Pay when the order arrives</div></div></label>
-        <label class="pay-option"><input type="radio" name="pay" value="online"><div><div class="t">Online — UPI / card</div><div class="d">Requires Razorpay keys configured on the server</div></div></label>
-        <label class="pay-option"><input type="radio" name="pay" value="advance"><div><div class="t">Advance (30%) + balance on delivery</div><div class="d">For large bulk orders</div></div></label>
-      </div>
-      <div style="display:flex; gap:12px; margin-top:24px;">
-        <button class="btn btn-outline" style="flex:1" onclick="goStep(1)">Back</button>
-        <button class="btn btn-gold" style="flex:1" onclick="goStep(3)">Review order</button>
+      <div class="carousel" id="featured-carousel">
+        <div class="carousel-viewport" id="featured-row" style="min-height:360px"></div>
       </div>
     </div>
+  </section>
 
-    <div id="step3" style="display:none">
-      <h3 class="display" style="font-size:24px; margin-bottom:20px;">Review &amp; confirm</h3>
-      <div id="reviewItems" style="max-height:200px; overflow-y:auto;"></div>
-      <div class="divider"></div>
-      <div class="summary-row summary-total"><span>Total</span><span id="reviewTotal"></span></div>
-      <div class="error-msg" id="step3Error"></div>
-      <div style="display:flex; gap:12px; margin-top:8px;">
-        <button class="btn btn-outline" style="flex:1" onclick="goStep(2)">Back</button>
-        <button class="btn btn-gold" style="flex:1" id="confirmBtn" onclick="submitOrder()">Confirm order</button>
+  <section class="section section--deep" id="trust">
+    <div class="wrap trust-grid">
+      <div class="trust-copy" data-reveal="left">
+        <span class="eyebrow">Why institutions use it</span>
+        <h2>Built for institutional buying.</h2>
+        <p>Orders for units, messes, schools and offices run on a quote you approve first, so there are no surprises at checkout.</p>
+        <ul class="checklist">
+          <li><span class="ck"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Quantities worked out from headcount, with minimum order sizes respected.</li>
+          <li><span class="ck"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>A quote you review and approve before any payment.</li>
+          <li><span class="ck"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>GSTIN and delivery details captured with every requirement.</li>
+        </ul>
+      </div>
+      <div class="pay-card" data-reveal="right">
+        <h3>Payment options</h3>
+        <div class="pay-opt"><span class="tile tile-bg cat-food"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg></span><div><b>Cash on delivery</b><small>Pay when the order arrives</small></div></div>
+        <div class="pay-opt"><span class="tile tile-bg cat-apparel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg></span><div><b>Pay online</b><small>UPI, cards and netbanking</small></div></div>
+        <div class="pay-opt"><span class="tile tile-bg cat-gear"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15 3.8a8.5 8.5 0 0 1 5.2 5.2H15z"/></svg></span><div><b>Advance + balance</b><small>Part now, the rest on delivery</small></div></div>
+        <p class="muted" style="font-size:12px;margin-top:16px">Offered after you approve your quote.</p>
       </div>
     </div>
+  </section>
 
-    <div id="step4" class="confirm" style="display:none">
-      <div class="stamp">REQUISITION CONFIRMED</div>
-      <div class="reqno mono">Order No. <span id="confirmOrderId"></span></div>
-      <p style="color:var(--muted); font-size:14px; max-width:340px; margin:0 auto 24px;">This has been saved to the order log. Add SMS/WhatsApp notifications server-side when you're ready to go live.</p>
-      <button class="btn btn-gold" onclick="closeCheckout()">Done</button>
+  <section class="section">
+    <div class="wrap">
+      <div class="cta" data-reveal="up">
+        <div>
+          <h2>Can&rsquo;t find an item? Tell us what you need.</h2>
+          <p>Not everything is listed. Send us what you are looking for and we will quote it.</p>
+        </div>
+        <a class="btn btn-primary" id="cta-link" href="#contact">Send your requirement <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
     </div>
-  </div>
-</div>
+  </section>
+</main>
 
-<div id="toast" class="toast"></div>
-
-<script src="/js/app.js"></script>
+<footer id="site-footer"></footer>
+<script src="/js/site.js"></script>
+<script src="/js/pages/home.js"></script>
 </body>
 </html>

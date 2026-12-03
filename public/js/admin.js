@@ -136,7 +136,7 @@ async function loadOrders() {
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
           <span class="meta">${o.payment_method.toUpperCase()} · ${o.payment_status} · ${new Date(o.created_at).toLocaleString()}</span>
           <select class="status-select" onchange="updateStatus(${o.id}, this.value)">
-            ${['received', 'confirmed', 'dispatched', 'delivered'].map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+            ${['requested', 'received', 'quoted', 'approved', 'confirmed', 'dispatched', 'delivered'].map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
         </div>
       </div>`).join('') || `<div style="color:var(--muted); font-size:14px;">No orders yet.</div>`;

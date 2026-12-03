@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Catalog — Rana Catalogue</title>
+<meta name="description" content="Browse bulk and institutional supply items. Set a headcount and see quantities and prices worked out for you.">
+<meta name="theme-color" content="#3f4a2a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233f4a2a'/%3E%3Ctext x='16' y='24' font-family='Arial' font-weight='800' font-size='22' text-anchor='middle' fill='%23fcfaf4'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/bricolage-grotesque-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.Rana)document.documentElement.classList.remove('js')},3000)</script>
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<header id="site-header"></header>
+
+<main>
+  <div class="wrap">
+    <div class="page-head">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Catalog</span></nav>
+      <div class="page-head-row">
+        <h1>Catalog</h1>
+        <div class="planning">
+          <span class="tile" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M17.5 14c2.2.2 3.8 1.9 3.8 4.2"/></svg></span>
+          <div class="grow"><label class="lbl" for="plan-input">Planning for</label><input id="plan-input" type="number" min="1" inputmode="numeric" value="180"> <span class="muted">people</span></div>
+          <button class="stepper-btn" type="button" id="plan-minus" aria-label="Fewer people"><svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <button class="stepper-btn plus" type="button" id="plan-plus" aria-label="More people"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="filters">
+      <label class="search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="sr-only">Search items</span><input class="input" id="q" type="search" placeholder="Search items" autocomplete="off"></label>
+      <div class="chips" id="chips" role="group" aria-label="Category"></div>
+      <select class="input sort" id="sort" aria-label="Sort items">
+        <option value="featured">Sort: Newest</option>
+        <option value="name">Name A–Z</option>
+        <option value="low">Price: low to high</option>
+        <option value="high">Price: high to low</option>
+      </select>
+    </div>
+
+    <div class="catalog-layout">
+      <section aria-label="Items"><div class="grid" id="grid" aria-live="polite"></div></section>
+      <aside class="req-side" id="req-side" aria-label="Your requirement"></aside>
+    </div>
+  </div>
+
+  <div class="mobile-bar is-empty" id="mbar"></div>
+</main>
+
+<footer id="site-footer"></footer>
+<script src="/js/site.js"></script>
+<script src="/js/pages/catalog.js"></script>
+</body>
+</html>

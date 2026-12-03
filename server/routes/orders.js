@@ -35,20 +35,25 @@ function recalcAndValidate(items) {
   return { items: resolved, total: Math.round(total * 100) / 100 };
 }
 
-// Public: submit an order (COD / advance). Online payment uses the /payments routes below.
+// Public: submit a requirement. Quote-first: nothing is charged here. The payment method is only the
+// customer's preference for AFTER they approve the quote (status moves requested -> quoted -> approved).
 router.post('/', (req, res) => {
   try {
     const { org_name, contact_name, phone, address, delivery_date, gstin, instructions, payment_method, items } = req.body;
     if (!items || !items.length) return res.status(400).json({ error: 'Order has no items.' });
     if (!contact_name || !phone || !address) return res.status(400).json({ error: 'Contact name, phone, and address are required.' });
 
-    const { items: resolvedItems, total } = recalcAndValidate(items);
+    if (!Array.isArray(items) || items.some((i) => !i || !(Math.floor(+i.headcount) >= 1))) {
+      return res.status(400).json({ error: 'Each item needs a headcount of at least 1.' });
+    }
+    const method = ['cod', 'online', 'advance'].includes(payment_method) ? payment_method : 'cod';
+    const { items: resolvedItems, total } = recalcAndValidate(items.map((i) => ({ product_id: i.product_id, headcount: Math.floor(+i.headcount) })));
     const requisition_no = generateRequisitionNo();
 
-    db.prepare(`INSERT INTO orders (requisition_no, org_name, contact_name, phone, address, delivery_date, gstin, instructions, payment_method, payment_status, items_json, total)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    db.prepare(`INSERT INTO orders (requisition_no, org_name, contact_name, phone, address, delivery_date, gstin, instructions, payment_method, payment_status, status, items_json, total)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'requested', ?, ?)`)
       .run(requisition_no, org_name || '', contact_name, phone, address, delivery_date || '', gstin || '', instructions || '',
-        payment_method || 'cod', payment_method === 'online' ? 'pending' : 'not_required', JSON.stringify(resolvedItems), total);
+        method, JSON.stringify(resolvedItems), total);
 
     res.status(201).json({ requisition_no, total, items: resolvedItems });
   } catch (e) {

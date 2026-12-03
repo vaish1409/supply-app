@@ -12,9 +12,12 @@ server/            Express API (products, orders, admin auth, payments)
   routes/           /api/products, /api/orders, /api/auth
   middleware/auth.js  Verifies admin login tokens
 public/             The website itself (storefront + admin panel)
-  index.html, admin.html
-  css/styles.css
-  js/app.js, js/admin.js
+  index.html, catalog.html, item.html, requirement.html, confirmation.html   Storefront
+  css/site.css      Storefront styles (olive/brass tokens, motion rules)
+  js/site.js        Shared storefront code (requirement store, Quick add panel, reveal motion)
+  js/pages/*.js     One small script per storefront page
+  fonts/            Self-hosted Bricolage Grotesque + DM Sans
+  admin.html, css/styles.css, js/admin.js   Admin panel
 uploads/            Product images land here (created automatically)
 data.sqlite         The database file (created automatically on first run)
 ```
@@ -92,5 +95,12 @@ These are the safety-relevant gaps worth closing before go-live:
 
 ## Customizing the look
 
-All design tokens (colors, fonts) are CSS variables at the top of `public/css/styles.css` — change
-those to shift the whole palette without hunting through the rest of the file.
+The storefront's design tokens (colors, fonts, radii, motion timings) are CSS variables at the top of
+`public/css/site.css`. The admin panel still uses `public/css/styles.css`. Business phone, email and
+city for the footer are set in the `CONFIG` block at the top of `public/js/site.js`.
+
+## How ordering works now
+
+Quote-first: a buyer sets a headcount, adds items, and submits a requirement. Nothing is charged at
+that point. The order is saved with status `requested`, and the payment method they pick is only their
+preference for after the quote is approved.

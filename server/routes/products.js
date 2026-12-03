@@ -27,6 +27,8 @@ const upload = multer({
   },
 });
 
+const positive = (v) => Number.isFinite(parseFloat(v)) && parseFloat(v) > 0;
+
 // Public: list catalog
 router.get('/', (req, res) => {
   const rows = db.prepare('SELECT * FROM products ORDER BY created_at DESC').all();
@@ -38,6 +40,9 @@ router.post('/', requireAdmin, upload.single('image'), (req, res) => {
   const { name, category, description, price, unit, per_person, min_qty } = req.body;
   if (!name || !category || !price || !unit || !per_person) {
     return res.status(400).json({ error: 'name, category, price, unit, and per_person are required.' });
+  }
+  if (!positive(price) || !positive(per_person) || (min_qty !== undefined && min_qty !== '' && !positive(min_qty))) {
+    return res.status(400).json({ error: 'Price, amount per person and minimum quantity must be numbers above zero.' });
   }
   const image_path = req.file ? `/uploads/${req.file.filename}` : '';
   const result = db.prepare(`INSERT INTO products (name, category, description, price, unit, per_person, min_qty, image_path)
@@ -53,6 +58,9 @@ router.put('/:id', requireAdmin, upload.single('image'), (req, res) => {
   if (!existing) return res.status(404).json({ error: 'Item not found.' });
 
   const { name, category, description, price, unit, per_person, min_qty } = req.body;
+  for (const [label, v] of [['Price', price], ['Amount per person', per_person], ['Minimum quantity', min_qty]]) {
+    if (v !== undefined && v !== '' && !positive(v)) return res.status(400).json({ error: `${label} must be a number above zero.` });
+  }
   const image_path = req.file ? `/uploads/${req.file.filename}` : existing.image_path;
 
   db.prepare(`UPDATE products SET name=?, category=?, description=?, price=?, unit=?, per_person=?, min_qty=?, image_path=? WHERE id=?`)

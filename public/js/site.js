@@ -21,7 +21,7 @@
 
   function calc(p, headcount) {
     const hc = Math.max(0, Math.floor(+headcount || 0));
-    let qty = Math.ceil(hc * p.per_person * 100) / 100;
+    let qty = Math.ceil(hc * p.per_person * 100 - 1e-9) / 100;
     let atMin = false;
     if (qty < p.min_qty) { qty = p.min_qty; atMin = true; }
     const total = Math.round(qty * p.price * 100) / 100;

@@ -9,6 +9,8 @@ const storageDir = process.env.STORAGE_DIR || path.join(__dirname, '..');
 fs.mkdirSync(storageDir, { recursive: true });
 const db = new Database(path.join(storageDir, 'data.sqlite'));
 db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
+db.pragma('busy_timeout = 5000');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS products (
@@ -50,11 +52,66 @@ CREATE TABLE IF NOT EXISTS admins (
 );
 `);
 
+// ---- Quote-first ordering: extra order columns, payments ledger, customer accounts ----
+function addColumn(table, column, definition) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+addColumn('orders', 'access_token', 'TEXT');      // secret in the customer's tracking link
+addColumn('orders', 'quote_json', 'TEXT');        // the quote the admin sends (lines, GST, delivery, total)
+addColumn('orders', 'approved_at', 'TEXT');
+addColumn('orders', 'change_request', 'TEXT');    // what the customer asked to change in a quote
+addColumn('orders', 'customer_id', 'INTEGER');    // set when the buyer was logged in
+addColumn('orders', 'updated_at', 'TEXT');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id),
+  kind TEXT NOT NULL DEFAULT 'online',          -- online (Razorpay) | manual (cash/UPI/bank recorded by admin)
+  purpose TEXT NOT NULL DEFAULT 'full',         -- full | advance | balance
+  amount REAL NOT NULL,
+  status TEXT NOT NULL DEFAULT 'created',       -- created | paid | failed
+  razorpay_order_id TEXT UNIQUE,
+  razorpay_payment_id TEXT,
+  note TEXT DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now')),
+  paid_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id);
+
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  phone TEXT UNIQUE NOT NULL,
+  email TEXT DEFAULT '',
+  org_name TEXT DEFAULT '',
+  gstin TEXT DEFAULT '',
+  address TEXT DEFAULT '',
+  password_hash TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(phone);
+CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
+`);
+
+// Give any order created before this update its own tracking secret.
+{
+  const crypto = require('crypto');
+  const missing = db.prepare('SELECT id FROM orders WHERE access_token IS NULL').all();
+  const set = db.prepare('UPDATE orders SET access_token = ? WHERE id = ?');
+  missing.forEach((r) => set.run(crypto.randomBytes(16).toString('hex'), r.id));
+}
+
 // Seed a first admin account if none exists yet.
 const adminCount = db.prepare('SELECT COUNT(*) AS c FROM admins').get().c;
 if (adminCount === 0) {
   const username = process.env.ADMIN_USERNAME || 'admin';
   const password = process.env.ADMIN_PASSWORD || 'admin123';
+  const weak = !process.env.ADMIN_PASSWORD || ['admin123', 'change-this-password'].includes(process.env.ADMIN_PASSWORD) || process.env.ADMIN_PASSWORD.length < 8;
+  if (process.env.NODE_ENV === 'production' && weak) {
+    throw new Error('Set a strong ADMIN_PASSWORD (8+ characters, not the default) before the first start in production.');
+  }
   const hash = bcrypt.hashSync(password, 10);
   db.prepare('INSERT INTO admins (username, password_hash) VALUES (?, ?)').run(username, hash);
   console.log(`Created first admin account "${username}". Set ADMIN_USERNAME / ADMIN_PASSWORD in .env before deploying.`);

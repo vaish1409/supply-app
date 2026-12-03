@@ -6,6 +6,7 @@ function requireAdmin(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Login required.' });
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
+    if (payload.role !== 'admin') throw new Error('not an admin token');
     req.admin = payload;
     next();
   } catch (e) {

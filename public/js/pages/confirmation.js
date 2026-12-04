@@ -48,12 +48,13 @@ Rana.ready(() => {
           <h2>What happens next</h2>
           <ol>
             <li class="done"><span class="n">${icon('check')}</span><span><b>Requirement received</b><small>${esc(order.requisition_no)} is with us.</small></span></li>
-            <li><span class="n">2</span><span><b>We review and send a quote</b><small>We will contact you on ${esc(order.phone)}.</small></span></li>
+            <li><span class="n">2</span><span><b>We review and send a quote</b><small>We will contact you on ${esc(order.phone)}. You can also track it here.</small></span></li>
             <li><span class="n">3</span><span><b>You approve the quote</b><small>You pay only after you are happy with the price.</small></span></li>
             <li><span class="n">4</span><span><b>Pay and receive</b><small>${esc(PAY[order.payment_method] || 'As you chose')}, then dispatch.</small></span></li>
           </ol>
         </div>
         <div class="conf-actions">
+          <a class="btn btn-primary btn-block" href="/track.html?req=${encodeURIComponent(order.requisition_no)}${order.access_token ? `&t=${order.access_token}` : ''}">Track this requirement ${icon('arrow')}</a>
           <button class="btn btn-secondary btn-block" type="button" id="print-btn">${icon('download')} Download requirement (PDF)</button>
           <a class="btn btn-ghost btn-block" href="/catalog.html">Back to catalog</a>
         </div>

@@ -1,6 +1,6 @@
 /* Requirement page: delivery details, payment preference, submit for quote */
 Rana.ready(async () => {
-  const { $, $$, esc, money, fmt, icon, catMeta, api, store, quickAdd } = Rana;
+  const { $, $$, esc, money, fmt, icon, catMeta, api, account, store, quickAdd } = Rana;
   const root = $('#req-root');
   const CONTACT_KEY = 'rana.contact.v1';
 
@@ -11,7 +11,12 @@ Rana.ready(async () => {
     return;
   }
 
-  const saved = (() => { try { return JSON.parse(localStorage.getItem(CONTACT_KEY)) || {}; } catch (e) { return {}; } })();
+  const cfg = await api.config();
+  const online = cfg.razorpay && cfg.razorpay.enabled;
+  const acct = account.info() || {};
+  const remembered = (() => { try { return JSON.parse(localStorage.getItem(CONTACT_KEY)) || {}; } catch (e) { return {}; } })();
+  // Logged-in details win, then whatever this browser used last time.
+  const saved = { org_name: acct.org_name || remembered.org_name, contact_name: acct.name || remembered.contact_name, phone: acct.phone || remembered.phone, gstin: acct.gstin || remembered.gstin, address: acct.address || remembered.address };
   let built = false, submitting = false;
 
   function emptyPage() {
@@ -50,9 +55,10 @@ Rana.ready(async () => {
           <p class="pay-q" id="pay-q">How would you like to pay once your quote is approved?</p>
           <div class="pay-options" role="radiogroup" aria-labelledby="pay-q">
             <label class="pay-choice"><input type="radio" name="payment_method" value="cod" checked><span class="mark">${icon('check')}</span><span class="tile">${icon('cash')}</span><span><b>Cash on delivery</b><small>Pay when the order arrives</small></span></label>
-            <label class="pay-choice"><input type="radio" name="payment_method" value="online"><span class="mark">${icon('check')}</span><span class="tile">${icon('card')}</span><span><b>Pay online</b><small>UPI, cards or netbanking</small></span></label>
-            <label class="pay-choice"><input type="radio" name="payment_method" value="advance"><span class="mark">${icon('check')}</span><span class="tile">${icon('split')}</span><span><b>Advance + balance</b><small>Part now, the rest on delivery</small></span></label>
+            ${online ? `<label class="pay-choice"><input type="radio" name="payment_method" value="online"><span class="mark">${icon('check')}</span><span class="tile">${icon('card')}</span><span><b>Pay online</b><small>UPI, cards or netbanking</small></span></label>
+            <label class="pay-choice"><input type="radio" name="payment_method" value="advance"><span class="mark">${icon('check')}</span><span class="tile">${icon('split')}</span><span><b>Advance + balance</b><small>${cfg.advance_percent}% now, the rest on delivery</small></span></label>` : ''}
           </div>
+          ${online ? '' : '<p class="qa-note" style="margin-top:10px">Online payment is coming soon. For now, you pay on delivery once you approve the quote.</p>'}
           <div class="form-error" id="form-error" role="alert" hidden></div>
         </form>
         <aside class="summary" id="summary" aria-label="Requirement summary"></aside>
@@ -126,10 +132,10 @@ Rana.ready(async () => {
         ...data,
         items: lines.map((l) => ({ product_id: l.product.id, headcount: l.hc }))
       });
-      try { localStorage.setItem(CONTACT_KEY, JSON.stringify({ org_name: data.org_name, contact_name: data.contact_name, phone: data.phone, gstin: data.gstin, address: data.address })); } catch (x) { /* ignore */ }
+      if (!account.token()) try { localStorage.setItem(CONTACT_KEY, JSON.stringify({ org_name: data.org_name, contact_name: data.contact_name, phone: data.phone, gstin: data.gstin, address: data.address })); } catch (x) { /* ignore */ }
       try {
         sessionStorage.setItem('rana.lastOrder', JSON.stringify({
-          requisition_no: res.requisition_no, total: res.total, items: res.items,
+          requisition_no: res.requisition_no, total: res.total, items: res.items, access_token: res.access_token,
           org_name: data.org_name, contact_name: data.contact_name, phone: data.phone, address: data.address,
           delivery_date: data.delivery_date, payment_method: data.payment_method, submitted_at: new Date().toISOString()
         }));

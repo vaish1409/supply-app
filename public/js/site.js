@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  /* Edit these three lines to show real contact details in the footer. */
+  /* Contact details are filled in from the server (BUSINESS_PHONE / BUSINESS_EMAIL / BUSINESS_CITY in .env). */
   const CONFIG = { name: 'Rana Catalogue', tagline: 'Bulk & institutional supply', phone: '', email: '', city: '' };
 
   const $ = (s, r = document) => r.querySelector(s);
@@ -16,6 +16,8 @@
 
   /* ---------- formatting & maths (same rules as the server) ---------- */
   const money = (n) => '₹\u00a0' + Math.round(+n || 0).toLocaleString('en-IN');
+  // Exact amounts (paise shown only when there are any): used for quotes and payments where rounding would mislead.
+  const money2 = (n) => { n = +n || 0; return '₹\u00a0' + (Number.isInteger(n) ? n.toLocaleString('en-IN') : n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };
   const fmt = (n) => (+(+n).toFixed(2)).toLocaleString('en-IN', { maximumFractionDigits: 2 });
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -68,7 +70,7 @@
   const catMeta = (c) => CATS[String(c || '').toLowerCase()] || { cls: 'cat-other', icon: 'box', blurb: 'Bulk supply' };
 
   /* ---------- API ---------- */
-  let productsPromise = null;
+  let productsPromise = null, configPromise = null;
   const api = {
     products() {
       if (!productsPromise) {
@@ -79,12 +81,40 @@
       }
       return productsPromise;
     },
-    async submit(payload) {
-      const r = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    config() {
+      if (!configPromise) {
+        configPromise = fetch('/api/config').then((r) => (r.ok ? r.json() : Promise.reject(new Error('config'))))
+          .then((c) => { Object.assign(CONFIG, c.business || {}, { name: CONFIG.name }); return c; })
+          .catch(() => ({ razorpay: { enabled: false, mode: 'off' }, advance_percent: 50, business: {} }));
+      }
+      return configPromise;
+    },
+    /** JSON request helper. Sends the customer login token when there is one. Throws Error(message) on failure. */
+    async request(method, path, body) {
+      const headers = { 'Content-Type': 'application/json' };
+      const t = account.token();
+      if (t) headers.Authorization = 'Bearer ' + t;
+      const r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error || 'Could not submit your requirement.');
+      if (!r.ok) { const e = new Error(data.error || 'Something went wrong. Please try again.'); e.status = r.status; throw e; }
       return data;
-    }
+    },
+    submit(payload) { return api.request('POST', '/api/orders', payload); }
+  };
+
+  /* ---------- customer account (optional login, kept in localStorage) ---------- */
+  const ACC_KEY = 'rana.customer.v1';
+  let memAcc = null;
+  const accRead = () => {
+    if (memAcc) return memAcc;
+    try { memAcc = JSON.parse(localStorage.getItem(ACC_KEY)) || {}; } catch (e) { memAcc = {}; }
+    return memAcc;
+  };
+  const account = {
+    token: () => accRead().token || null,
+    info: () => accRead().customer || null,
+    save(token, customer) { memAcc = { token, customer }; try { localStorage.setItem(ACC_KEY, JSON.stringify(memAcc)); } catch (e) { /* ignore */ } },
+    clear() { memAcc = {}; try { localStorage.removeItem(ACC_KEY); } catch (e) { /* ignore */ } }
   };
 
   /* ---------- requirement store (localStorage, in-memory fallback) ---------- */
@@ -391,24 +421,23 @@
         <a href="/catalog.html"${cur('/catalog.html')}>Catalog</a>
         <a href="/#how">How it works</a>
         <a href="/#trust">Quotes &amp; GST</a>
+        <a href="/track.html"${cur('/track.html')}>Track order</a>
         <a href="#contact">Contact</a>
       </nav>
       <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm acct-btn" href="/account.html" data-acct>${account.info() ? esc(account.info().name.split(' ')[0]) : 'Log in'}</a>
         <a class="btn btn-secondary btn-sm req-btn" href="/requirement.html" aria-label="Your requirement">${icon('clipboard')}<span class="count-lbl">Requirement · </span><span data-req-count>0</span></a>
         <a class="btn btn-primary btn-sm" href="/requirement.html">Request a quote ${icon('arrow')}</a>
         <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">${icon('menu')}</button>
       </div>
     </div>
     <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile">
-      <a href="/catalog.html">Catalog</a><a href="/#how">How it works</a><a href="/#trust">Quotes &amp; GST</a><a href="#contact">Contact</a><a href="/requirement.html">Request a quote</a>
+      <a href="/catalog.html">Catalog</a><a href="/#how">How it works</a><a href="/#trust">Quotes &amp; GST</a><a href="/track.html">Track order</a><a href="/account.html">${account.info() ? 'My account' : 'Log in or register'}</a><a href="#contact">Contact</a><a href="/requirement.html">Request a quote</a>
     </nav>`;
   }
   function footerHTML() {
     const cats = ['Food', 'Apparel', 'Gear', 'Equipment'].map((c) => `<a href="/catalog.html?cat=${c}">${c}</a>`).join('');
-    const contact = [CONFIG.phone && `<a href="tel:${esc(CONFIG.phone.replace(/\s/g, ''))}">${esc(CONFIG.phone)}</a>`,
-      CONFIG.email && `<a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a>`,
-      CONFIG.city && `<span>${esc(CONFIG.city)}</span>`].filter(Boolean).join('')
-      || '<span>Send a requirement and we will reply with a quote.</span>';
+    const contact = contactHTML();
     return `<div class="wrap">
       <div class="footer-grid">
         <div class="footer-brand">
@@ -416,11 +445,17 @@
           <p>Supply for every headcount. Tell us how many people, get a quote, approve it, then pay.</p>
         </div>
         <div class="footer-col"><h4>Catalogue</h4>${cats}</div>
-        <div class="footer-col"><h4>Ordering</h4><a href="/#how">How it works</a><a href="/requirement.html">Request a quote</a><a href="/#trust">Payment options</a></div>
+        <div class="footer-col"><h4>Ordering</h4><a href="/#how">How it works</a><a href="/requirement.html">Request a quote</a><a href="/track.html">Track a requirement</a><a href="/#trust">Payment options</a></div>
         <div class="footer-col" id="contact"><h4>Contact</h4>${contact}</div>
       </div>
       <div class="footer-bottom"><span>© ${new Date().getFullYear()} ${esc(CONFIG.name)}. All rights reserved.</span><a href="/admin.html">Admin panel →</a></div>
     </div>`;
+  }
+  function contactHTML() {
+    return [CONFIG.phone && `<a href="tel:${esc(CONFIG.phone.replace(/\s/g, ''))}">${esc(CONFIG.phone)}</a>`,
+      CONFIG.email && `<a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a>`,
+      CONFIG.city && `<span>${esc(CONFIG.city)}</span>`].filter(Boolean).join('')
+      || '<span>Send a requirement and we will reply with a quote.</span>';
   }
 
   function mountChrome() {
@@ -440,9 +475,11 @@
     if (f) { f.className = 'site-footer'; f.innerHTML = footerHTML(); }
     const paintCount = () => $$('[data-req-count]').forEach((el) => { el.textContent = store.count(); });
     store.subscribe(paintCount); paintCount();
+    // Business phone / email / city come from the server settings (BUSINESS_* env vars).
+    api.config().then(() => { const c = $('#contact'); if (c) c.innerHTML = '<h4>Contact</h4>' + contactHTML(); });
   }
 
   ready(() => { mountChrome(); reveal(); });
 
-  window.Rana = { CONFIG, $, $$, esc, reduce, ready, money, fmt, plural, calc, qtyLabel, stepFor, icon, catMeta, api, store, countTo, autosize, reveal, carousel, toast, bumpReq, productCard, bindCards, setCardPeople, quickAdd };
+  window.Rana = { CONFIG, $, $$, esc, reduce, ready, money, money2, fmt, plural, calc, qtyLabel, stepFor, icon, catMeta, api, account, store, countTo, autosize, reveal, carousel, toast, bumpReq, productCard, bindCards, setCardPeople, quickAdd };
 })();

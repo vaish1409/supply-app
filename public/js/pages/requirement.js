@@ -7,11 +7,13 @@ Rana.ready(async () => {
   let products;
   try { products = await api.products(); }
   catch (e) {
-    root.innerHTML = '<div class="wrap"><div class="empty-page"><h1>We could not load your requirement.</h1><p>Please check your connection and try again.</p><button class="btn btn-primary" onclick="location.reload()">Try again</button></div></div>';
+    root.innerHTML = '<div class="wrap"><div class="empty-page"><h1>We could not load your requirement.</h1><p>Please check your connection and try again.</p><button class="btn btn-primary" data-reload>Try again</button></div></div>';
     return;
   }
 
-  const saved = (() => { try { return JSON.parse(localStorage.getItem(CONTACT_KEY)) || {}; } catch (e) { return {}; } })();
+  const local = (() => { try { return JSON.parse(localStorage.getItem(CONTACT_KEY)) || {}; } catch (e) { return {}; } })();
+  const acc = Rana.account.customer() || {};
+  const saved = { ...local, ...Object.fromEntries(Object.entries({ contact_name: acc.name, phone: acc.phone, org_name: acc.org_name, gstin: acc.gstin, address: acc.address }).filter(([, v]) => v)) };
   let built = false, submitting = false;
 
   function emptyPage() {
@@ -83,8 +85,8 @@ Rana.ready(async () => {
       }).join('')}</div>
       <div class="sum-rows"><div><span>Items</span><span>${lines.length}</span></div><div><span>Delivery &amp; taxes</span><span>Added in your quote</span></div></div>
       <div class="sum-total"><span>Indicative total</span><b>${money(total)}</b></div>
-      <button class="btn btn-accent btn-block" type="submit" form="req-form" id="submit-btn"${submitting ? ' disabled' : ''}>${submitting ? 'Submitting…' : 'Submit for quote'} ${icon('arrow')}</button>
-      <div class="sum-note">${icon('lock')}<span>You will not be charged now. We will review your requirement and send a quote. You pay only after you approve it.</span></div>`;
+      <button class="btn btn-accent btn-block" type="submit" form="req-form" id="submit-btn"${submitting ? ' disabled' : ''}>${submitting ? 'Submitting…' : 'Verify mobile &amp; submit'} ${icon('arrow')}</button>
+      <div class="sum-note">${icon('lock')}<span>You will not be charged now. We confirm your mobile number with a one-time code, review your requirement and send a quote. You pay only after you approve it.</span></div>`;
   }
 
   function render() {
@@ -122,14 +124,19 @@ Rana.ready(async () => {
     const err = $('#form-error'); err.hidden = true;
     submitting = true; paintSummary();
     try {
+      // Mobile OTP: the buyer must prove they own this number before the requirement is accepted.
+      let verification_id;
+      try { verification_id = await Rana.verifyPhone(data.phone, 'order'); }
+      catch (c) { submitting = false; paintSummary(); return; } // dialog closed
       const res = await api.submit({
-        ...data,
+        ...data, verification_id,
         items: lines.map((l) => ({ product_id: l.product.id, headcount: l.hc }))
       });
+      try { const mine = JSON.parse(localStorage.getItem('rana.mine') || '[]'); mine.unshift({ no: res.requisition_no, t: res.access_token, at: Date.now() }); localStorage.setItem('rana.mine', JSON.stringify(mine.slice(0, 20))); } catch (x) { /* ignore */ }
       try { localStorage.setItem(CONTACT_KEY, JSON.stringify({ org_name: data.org_name, contact_name: data.contact_name, phone: data.phone, gstin: data.gstin, address: data.address })); } catch (x) { /* ignore */ }
       try {
         sessionStorage.setItem('rana.lastOrder', JSON.stringify({
-          requisition_no: res.requisition_no, total: res.total, items: res.items,
+          requisition_no: res.requisition_no, access_token: res.access_token, total: res.total, items: res.items,
           org_name: data.org_name, contact_name: data.contact_name, phone: data.phone, address: data.address,
           delivery_date: data.delivery_date, payment_method: data.payment_method, submitted_at: new Date().toISOString()
         }));

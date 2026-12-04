@@ -13,11 +13,14 @@ Object.assign(process.env, {
   STORAGE_DIR: dir, NODE_ENV: 'test', JWT_SECRET: 'test-secret-that-is-long-enough-123456',
   ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: 'test-password-1',
   RAZORPAY_KEY_ID: 'rzp_test_abc123', RAZORPAY_KEY_SECRET: 'rzp_secret_xyz', RAZORPAY_WEBHOOK_SECRET: 'whsec_123',
-  ADVANCE_PERCENT: '50', DEFAULT_GST_PERCENT: '18',
+  ADVANCE_PERCENT: '50', DEFAULT_GST_PERCENT: '18', ADMIN_PATH: 'ops-test-path-12345',
 });
 
 const app = require('../server/app');
 const rz = require('../server/lib/razorpay');
+const db = require('../server/db');
+const sent = []; // every OTP SMS the server "sends"
+require('../server/lib/sms').sendOtpSms = async (phone, code) => { sent.push({ phone, code }); };
 
 let n = 0;
 rz.setClientForTests({ orders: { create: async (o) => ({ id: `order_TEST${++n}`, amount: o.amount, currency: o.currency, receipt: o.receipt }) } });
@@ -43,11 +46,22 @@ const admin = (method, url, body) => call(method, url, body, { Authorization: `B
 const sign = (orderId, paymentId) => crypto.createHmac('sha256', 'rzp_secret_xyz').update(`${orderId}|${paymentId}`).digest('hex');
 const form = (extra = {}) => ({ org_name: 'Test Mess', contact_name: 'Asha Rana', phone: '98765 43210', address: '12 Cantonment Road, Pune', payment_method: 'online', ...extra });
 
-async function submit(items, extra) {
+let seq = 0;
+const freshPhone = () => '9' + String(100000000 + ++seq * 7919);
+// Walks the real OTP flow and returns the one-time proof the server asks for.
+async function proof(phone, purpose = 'order') {
+  db.prepare('UPDATE otps SET created_at = created_at - 120000').run(); // skip the 30s resend cooldown
+  assert.equal((await call('POST', '/api/otp/send', { phone, purpose })).status, 200);
+  const v = await call('POST', '/api/otp/verify', { phone, purpose, code: sent[sent.length - 1].code });
+  assert.equal(v.status, 200, JSON.stringify(v.body));
+  return v.body.verification_id;
+}
+async function submit(items, extra = {}, headers = {}) {
+  const phone = extra.phone || freshPhone();
   const products = (await call('GET', '/api/products')).body;
-  const r = await call('POST', '/api/orders', { ...form(extra), items: items(products) });
+  const r = await call('POST', '/api/orders', { ...form({ ...extra, phone }), items: items(products), verification_id: await proof(phone) }, headers);
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  return r.body;
+  return { ...r.body, phone };
 }
 async function sendQuote(order, over = {}) {
   const full = (await admin('GET', '/api/orders')).body.find((o) => o.requisition_no === order.requisition_no);
@@ -75,12 +89,53 @@ test('bad requirements are rejected', async () => {
   assert.equal((await call('POST', '/api/orders', { ...form({ gstin: 'bad' }), items: [{ product_id: p.id, headcount: 5 }] })).status, 400);
 });
 
-test('customers can only open their own requirement', async () => {
+test('customers can only open their own requirement (secret link), and can find it again with an OTP', async () => {
   const o = await submit((p) => [{ product_id: p[0].id, headcount: 50 }]);
-  assert.equal((await call('POST', '/api/track/lookup', { req: o.requisition_no, phone: '9876543210' })).status, 200);
-  assert.equal((await call('POST', '/api/track/lookup', { req: o.requisition_no, phone: '9999999999' })).status, 404);
+  assert.equal((await call('POST', '/api/track/lookup', { req: o.requisition_no, token: o.access_token })).status, 200);
+  assert.equal((await call('POST', '/api/track/lookup', { req: o.requisition_no, phone: o.phone })).status, 404); // a phone number is not a secret
   assert.equal((await call('POST', '/api/track/lookup', { req: o.requisition_no, token: 'nope' })).status, 404);
-  assert.equal((await call('POST', '/api/track/lookup', { req: 'REQ-00000000', phone: '9876543210' })).status, 404);
+  assert.equal((await call('POST', '/api/track/lookup', { req: 'REQ-00000000', token: o.access_token })).status, 404);
+  const vid = await proof(o.phone, 'lookup');
+  const f = await call('POST', '/api/track/find', { phone: o.phone, verification_id: vid });
+  assert.equal(f.status, 200); assert.equal(f.body.orders[0].access_token, o.access_token);
+  assert.equal((await call('POST', '/api/track/find', { phone: o.phone, verification_id: vid })).status, 403);              // single use
+  assert.equal((await call('POST', '/api/track/find', { phone: freshPhone(), verification_id: await proof(o.phone, 'lookup') })).status, 403); // proof is for another number
+});
+
+test('mobile OTP: required to place a requirement, single-use, tied to the number and purpose', async () => {
+  const p = (await call('GET', '/api/products')).body[0], items = [{ product_id: p.id, headcount: 5 }];
+  const phone = freshPhone();
+  assert.equal((await call('POST', '/api/orders', { ...form({ phone }), items })).status, 403);                                    // no proof at all
+  assert.equal((await call('POST', '/api/orders', { ...form({ phone }), items, verification_id: 'made-up' })).status, 403);
+  assert.equal((await call('POST', '/api/otp/send', { phone: '12345', purpose: 'order' })).status, 400);
+  assert.equal((await call('POST', '/api/otp/send', { phone, purpose: 'admin' })).status, 400);
+  db.prepare('UPDATE otps SET created_at = created_at - 120000').run();
+  await call('POST', '/api/otp/send', { phone, purpose: 'order' });
+  assert.equal((await call('POST', '/api/otp/send', { phone, purpose: 'order' })).status, 429);                                    // 30s resend cooldown
+  const code = sent[sent.length - 1].code;
+  assert.equal((await call('POST', '/api/otp/verify', { phone, purpose: 'order', code: code === '000000' ? '111111' : '000000' })).status, 400);
+  const ok = await call('POST', '/api/otp/verify', { phone, purpose: 'order', code });
+  assert.equal(ok.status, 200);
+  assert.equal((await call('POST', '/api/orders', { ...form({ phone: freshPhone() }), items, verification_id: ok.body.verification_id })).status, 403); // someone else's number
+  assert.equal((await call('POST', '/api/customers/register', { name: 'X Y', phone, password: 'long-enough-pw', verification_id: ok.body.verification_id })).status, 403); // wrong purpose
+  assert.equal((await call('POST', '/api/orders', { ...form({ phone }), items, verification_id: ok.body.verification_id })).status, 201);
+  assert.equal((await call('POST', '/api/orders', { ...form({ phone }), items, verification_id: ok.body.verification_id })).status, 403);              // spent
+  assert.equal(db.prepare('SELECT phone_verified FROM orders ORDER BY id DESC LIMIT 1').get().phone_verified, 1);
+  // five wrong guesses lock a code
+  const p2 = freshPhone(); await call('POST', '/api/otp/send', { phone: p2, purpose: 'order' });
+  const real = sent[sent.length - 1].code, wrong = real === '123456' ? '654321' : '123456';
+  for (let i = 0; i < 5; i++) await call('POST', '/api/otp/verify', { phone: p2, purpose: 'order', code: wrong });
+  assert.equal((await call('POST', '/api/otp/verify', { phone: p2, purpose: 'order', code: real })).status, 429);
+});
+
+test('the admin console is only at the secret path; the storefront never mentions it', async () => {
+  assert.equal((await call('GET', '/admin.html')).status, 404);
+  assert.equal((await call('GET', '/admin')).status, 404);
+  assert.equal((await call('GET', '/js/admin.js')).status, 404);
+  assert.equal((await call('GET', '/ops-test-path-12345/')).status, 200);
+  const pub = require('fs').readdirSync(path.join(__dirname, '..', 'public'), { recursive: true }).filter((f) => /\.(html|js|css)$/.test(f));
+  for (const f of pub) assert.ok(!/admin/i.test(require('fs').readFileSync(path.join(__dirname, '..', 'public', f), 'utf8')), `${f} mentions admin`);
+  const robots = await (await fetch(base + '/robots.txt')).text(); assert.ok(!robots.includes('ops-test-path'));
 });
 
 test('admin endpoints need an admin login', async () => {
@@ -202,23 +257,30 @@ test('status rules: cannot jump ahead without a quote', async () => {
   assert.equal((await admin('PATCH', `/api/orders/${id}/status`, { status: 'cancelled' })).status, 200);
 });
 
-test('customer accounts: register, log in, and see only orders placed while logged in', async () => {
-  const reg = await call('POST', '/api/customers/register', { name: 'Asha Rana', phone: '9123456780', password: 'long-enough-pw', org_name: 'Test Mess' });
+test('customer accounts: OTP-verified registration, login, password reset, and only their own orders', async () => {
+  const phone = '9123456780';
+  assert.equal((await call('POST', '/api/customers/register', { name: 'Asha Rana', phone, password: 'long-enough-pw' })).status, 403); // no OTP, no account
+  const reg = await call('POST', '/api/customers/register', { name: 'Asha Rana', phone, password: 'long-enough-pw', org_name: 'Test Mess', verification_id: await proof(phone, 'register') });
   assert.equal(reg.status, 201);
-  assert.equal((await call('POST', '/api/customers/register', { name: 'Dup', phone: '9123456780', password: 'long-enough-pw' })).status, 409);
-  assert.equal((await call('POST', '/api/customers/login', { phone: '9123456780', password: 'wrong' })).status, 401);
+  assert.equal(db.prepare('SELECT phone_verified_at FROM customers WHERE phone = ?').get(phone).phone_verified_at !== null, true);
+  assert.equal((await call('POST', '/api/customers/register', { name: 'Dup', phone, password: 'long-enough-pw', verification_id: 'x' })).status, 409);
+  assert.equal((await call('POST', '/api/customers/login', { phone, password: 'wrong' })).status, 401);
   const login = await call('POST', '/api/customers/login', { phone: '+91 91234 56780', password: 'long-enough-pw' });
   assert.equal(login.status, 200);
   const auth = { Authorization: `Bearer ${login.body.token}` };
 
-  const p = (await call('GET', '/api/products')).body[0];
-  const mine = await call('POST', '/api/orders', { ...form({ phone: '9123456780' }), items: [{ product_id: p.id, headcount: 20 }] }, auth);
-  await call('POST', '/api/orders', { ...form({ phone: '9123456780' }), items: [{ product_id: p.id, headcount: 20 }] }); // guest order, same phone
+  const mine = await submit((p) => [{ product_id: p[0].id, headcount: 20 }], { phone }, auth);
+  await submit((p) => [{ product_id: p[0].id, headcount: 20 }], { phone }); // guest order, same phone
   const me = await call('GET', '/api/customers/me', undefined, auth);
   assert.equal(me.body.orders.length, 1);
-  assert.equal(me.body.orders[0].requisition_no, mine.body.requisition_no);
-  // customer tokens do not unlock the admin API
-  assert.equal((await call('GET', '/api/orders', undefined, auth)).status, 401);
+  assert.equal(me.body.orders[0].requisition_no, mine.requisition_no);
+  assert.equal((await call('GET', '/api/orders', undefined, auth)).status, 401); // customer tokens do not unlock the admin API
+  assert.equal((await call('GET', '/api/customers', undefined, auth)).status, 401);
+  assert.ok((await admin('GET', '/api/customers')).body.some((c) => c.phone === phone));
+
+  assert.equal((await call('POST', '/api/customers/reset', { phone, password: 'a-new-password' })).status, 403);
+  assert.equal((await call('POST', '/api/customers/reset', { phone, password: 'a-new-password', verification_id: await proof(phone, 'reset') })).status, 200);
+  assert.equal((await call('POST', '/api/customers/login', { phone, password: 'a-new-password' })).status, 200);
 });
 
 test('admin can change their password', async () => {

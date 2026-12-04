@@ -378,6 +378,61 @@
     return { open, close };
   })();
 
+
+  /* ---------- JSON helpers ---------- */
+  async function http(method, path, body, headers) {
+    const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json', ...(headers || {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(data.error || 'Something went wrong. Please try again.'); e.status = r.status; throw e; }
+    return data;
+  }
+  api.get = (path, headers) => http('GET', path, undefined, headers);
+  api.send = (method, path, body, headers) => http(method, path, body, headers);
+  api.post = (path, body, headers) => http('POST', path, body, headers);
+  api.submit = (payload) => http('POST', '/api/orders', payload, account.headers());
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) location.reload(); });
+
+  /* ---------- mobile OTP dialog ---------- */
+  // Rana.verifyPhone(phone, 'order' | 'lookup') -> Promise<verification_id>. Rejects if the buyer closes the dialog.
+  function verifyPhone(phone, purpose) {
+    return new Promise((resolve, reject) => {
+      const prev = document.activeElement;
+      const scrim = document.createElement('div'); scrim.className = 'modal-scrim';
+      scrim.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="otp-t">
+        <button class="modal-x" type="button" data-x aria-label="Close">${icon('close')}</button>
+        <span class="eyebrow">Verify your mobile</span><h2 id="otp-t">Enter the code we sent you</h2>
+        <p class="modal-sub" data-sub>Sending a 6-digit code…</p>
+        <div class="field"><label for="otp-in">6-digit code</label><input class="input otp-input" id="otp-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" disabled></div>
+        <div class="field-error" data-err role="alert"></div>
+        <button class="btn btn-primary btn-block" type="button" data-go disabled>Verify</button>
+        <p class="modal-foot"><button class="linkbtn" type="button" data-resend disabled>Resend code</button></p></div>`;
+      document.body.appendChild(scrim); requestAnimationFrame(() => scrim.classList.add('open'));
+      const q = (s) => scrim.querySelector(s), input = q('#otp-in'), go = q('[data-go]'), rs = q('[data-resend]'), err = q('[data-err]');
+      let timer = null, done = false;
+      const close = (ok, val) => { if (done) return; done = true; clearInterval(timer); scrim.classList.remove('open'); setTimeout(() => scrim.remove(), 250); if (prev && prev.focus) prev.focus(); ok ? resolve(val) : reject(new Error('cancelled')); };
+      const countdown = (s) => { clearInterval(timer); rs.disabled = true; const t = () => { if (s <= 0) { clearInterval(timer); rs.disabled = false; rs.textContent = 'Resend code'; } else rs.textContent = `Resend code in ${s--}s`; }; t(); timer = setInterval(t, 1000); };
+      const send = async () => {
+        err.textContent = ''; input.disabled = true; go.disabled = true;
+        try {
+          const r = await api.post('/api/otp/send', { phone, purpose });
+          q('[data-sub]').innerHTML = `We sent a code to <b>${esc(r.sent_to)}</b>. It is valid for ${Math.round(r.expires_in / 60)} minutes.`;
+          input.disabled = false; go.disabled = false; input.focus(); countdown(r.resend_in || 30);
+        } catch (e) { q('[data-sub]').textContent = 'We could not send the code.'; err.textContent = e.message; rs.disabled = false; rs.textContent = 'Try again'; }
+      };
+      const verify = async () => {
+        const code = input.value.trim(); if (!/^\d{6}$/.test(code)) { err.textContent = 'Enter the 6-digit code.'; return; }
+        go.disabled = true; go.textContent = 'Verifying…'; err.textContent = '';
+        try { const r = await api.post('/api/otp/verify', { phone, purpose, code }); close(true, r.verification_id); }
+        catch (e) { err.textContent = e.message; go.disabled = false; go.textContent = 'Verify'; input.select(); }
+      };
+      go.addEventListener('click', verify); rs.addEventListener('click', send);
+      input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, ''); if (input.value.length === 6) verify(); });
+      scrim.addEventListener('click', (e) => { if (e.target === scrim || e.target.closest('[data-x]')) close(false); });
+      scrim.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(false); if (e.key === 'Enter') verify(); });
+      send();
+    });
+  }
+
   /* ---------- header & footer ---------- */
   const here = location.pathname.replace(/\/index\.html$/, '/');
   function headerHTML() {
@@ -391,16 +446,18 @@
         <a href="/catalog.html"${cur('/catalog.html')}>Catalog</a>
         <a href="/#how">How it works</a>
         <a href="/#trust">Quotes &amp; GST</a>
+        <a href="/track.html"${cur('/track.html')}>Track</a>
         <a href="#contact">Contact</a>
       </nav>
       <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm acct-link" href="/account.html" data-acct>Log in</a>
         <a class="btn btn-secondary btn-sm req-btn" href="/requirement.html" aria-label="Your requirement">${icon('clipboard')}<span class="count-lbl">Requirement · </span><span data-req-count>0</span></a>
         <a class="btn btn-primary btn-sm" href="/requirement.html">Request a quote ${icon('arrow')}</a>
         <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">${icon('menu')}</button>
       </div>
     </div>
     <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile">
-      <a href="/catalog.html">Catalog</a><a href="/#how">How it works</a><a href="/#trust">Quotes &amp; GST</a><a href="#contact">Contact</a><a href="/requirement.html">Request a quote</a>
+      <a href="/catalog.html">Catalog</a><a href="/#how">How it works</a><a href="/#trust">Quotes &amp; GST</a><a href="/track.html">Track a requirement</a><a href="/account.html">My account</a><a href="#contact">Contact</a><a href="/requirement.html">Request a quote</a>
     </nav>`;
   }
   function footerHTML() {
@@ -416,10 +473,10 @@
           <p>Supply for every headcount. Tell us how many people, get a quote, approve it, then pay.</p>
         </div>
         <div class="footer-col"><h4>Catalogue</h4>${cats}</div>
-        <div class="footer-col"><h4>Ordering</h4><a href="/#how">How it works</a><a href="/requirement.html">Request a quote</a><a href="/#trust">Payment options</a></div>
+        <div class="footer-col"><h4>Ordering</h4><a href="/#how">How it works</a><a href="/requirement.html">Request a quote</a><a href="/track.html">Track a requirement</a><a href="/#trust">Payment options</a></div>
         <div class="footer-col" id="contact"><h4>Contact</h4>${contact}</div>
       </div>
-      <div class="footer-bottom"><span>© ${new Date().getFullYear()} ${esc(CONFIG.name)}. All rights reserved.</span><a href="/admin.html">Admin panel →</a></div>
+      <div class="footer-bottom"><span>© ${new Date().getFullYear()} ${esc(CONFIG.name)}. All rights reserved.</span><span class="legal"><a href="/policies/terms">Terms</a><a href="/policies/privacy">Privacy</a><a href="/policies/refunds">Refunds</a><a href="/policies/shipping">Shipping</a></span></div>
     </div>`;
   }
 
@@ -442,7 +499,22 @@
     store.subscribe(paintCount); paintCount();
   }
 
-  ready(() => { mountChrome(); reveal(); });
+  /* ---------- customer account (optional) + shop settings ---------- */
+  const ACCT = 'rana.customer.v1';
+  const account = {
+    read() { try { return JSON.parse(localStorage.getItem(ACCT)) || null; } catch (e) { return null; } },
+    save(token, customer) { try { localStorage.setItem(ACCT, JSON.stringify({ token, customer })); } catch (e) { /* ignore */ } paintAccount(); },
+    clear() { try { localStorage.removeItem(ACCT); } catch (e) { /* ignore */ } paintAccount(); },
+    token() { const a = account.read(); return a ? a.token : ''; },
+    customer() { const a = account.read(); return a ? a.customer : null; },
+    headers() { const t = account.token(); return t ? { Authorization: 'Bearer ' + t } : {}; },
+  };
+  function paintAccount() { const c = account.customer(); $$('[data-acct]').forEach((a) => { a.textContent = c ? 'Hi, ' + String(c.name).split(' ')[0] : 'Log in'; }); }
+  // Shop settings (phone, email, city, whether online payment is on) come from the server so they are set once, in .env.
+  const config = fetch('/api/config').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  config.then((c) => { if (c.business) { Object.assign(CONFIG, { phone: c.business.phone || CONFIG.phone, email: c.business.email || CONFIG.email, city: c.business.city || CONFIG.city }); const f = $('#site-footer'); if (f && f.innerHTML) f.innerHTML = footerHTML(); } });
 
-  window.Rana = { CONFIG, $, $$, esc, reduce, ready, money, fmt, plural, calc, qtyLabel, stepFor, icon, catMeta, api, store, countTo, autosize, reveal, carousel, toast, bumpReq, productCard, bindCards, setCardPeople, quickAdd };
+  ready(() => { mountChrome(); paintAccount(); reveal(); });
+
+  window.Rana = { config, account, CONFIG, $, $$, esc, reduce, ready, money, fmt, plural, calc, qtyLabel, stepFor, icon, catMeta, api, store, verifyPhone, countTo, autosize, reveal, carousel, toast, bumpReq, productCard, bindCards, setCardPeople, quickAdd };
 })();

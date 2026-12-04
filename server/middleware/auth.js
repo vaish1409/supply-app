@@ -14,4 +14,11 @@ function requireAdmin(req, res, next) {
   }
 }
 
-module.exports = { requireAdmin };
+// Optional IP allow-list for the admin console and admin login (ADMIN_IP_ALLOWLIST). Answers 404 so it looks like nothing is there.
+function adminIpGate(req, res, next) {
+  const cfg = require('../lib/config');
+  if (cfg.adminIps.length && !cfg.adminIps.includes(req.ip)) return res.status(404).end();
+  next();
+}
+
+module.exports = { requireAdmin, adminIpGate };

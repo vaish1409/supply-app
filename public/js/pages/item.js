@@ -7,7 +7,7 @@ Rana.ready(async () => {
   let products;
   try { products = await api.products(); }
   catch (e) {
-    root.innerHTML = '<div class="wrap"><div class="empty-page"><h1>We could not load this item.</h1><p>Please check your connection and try again.</p><button class="btn btn-primary" onclick="location.reload()">Try again</button></div></div>';
+    root.innerHTML = '<div class="wrap"><div class="empty-page"><h1>We could not load this item.</h1><p>Please check your connection and try again.</p><button class="btn btn-primary" data-reload>Try again</button></div></div>';
     return;
   }
   const p = products.find((x) => x.id === id);

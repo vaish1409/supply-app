@@ -63,6 +63,7 @@ addColumn('orders', 'approved_at', 'TEXT');
 addColumn('orders', 'change_request', 'TEXT');    // what the customer asked to change in a quote
 addColumn('orders', 'customer_id', 'INTEGER');    // set when the buyer was logged in
 addColumn('orders', 'updated_at', 'TEXT');
+addColumn('orders', 'phone_verified', 'INTEGER DEFAULT 0'); // 1 when the buyer proved the number with an OTP
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS payments (
@@ -91,9 +92,17 @@ CREATE TABLE IF NOT EXISTS customers (
   password_hash TEXT NOT NULL,
   created_at TEXT DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS otps (
+  id TEXT PRIMARY KEY, phone TEXT NOT NULL, purpose TEXT NOT NULL, code_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, verified_at INTEGER, used_at INTEGER, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_otps_phone ON otps(phone, purpose, created_at);
+CREATE TABLE IF NOT EXISTS webhook_events (id TEXT PRIMARY KEY, received_at TEXT DEFAULT (datetime('now')));
 CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(phone);
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
 `);
+
+addColumn('customers', 'phone_verified_at', 'TEXT');
 
 // Give any order created before this update its own tracking secret.
 {
@@ -119,7 +128,8 @@ if (adminCount === 0) {
 
 // Seed a starter catalog if empty, so the storefront isn't blank on first run.
 const productCount = db.prepare('SELECT COUNT(*) AS c FROM products').get().c;
-if (productCount === 0) {
+// Demo items (placeholder prices) are for development only. A production shop starts empty: add real items in the admin console.
+if (productCount === 0 && (process.env.NODE_ENV !== 'production' || process.env.SEED_DEMO === 'true')) {
   const insert = db.prepare(`INSERT INTO products (name, category, description, price, unit, per_person, min_qty)
     VALUES (@name, @category, @description, @price, @unit, @per_person, @min_qty)`);
   const starter = [

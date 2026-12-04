@@ -21,13 +21,14 @@ Rana.ready(() => {
   const when = order.delivery_date ? new Date(order.delivery_date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not specified';
   document.title = `${order.requisition_no} — Rana Catalogue`;
 
+  const trackUrl = `/track.html?req=${encodeURIComponent(order.requisition_no)}&t=${encodeURIComponent(order.access_token || '')}`;
   const meta = (k, v) => `<div><span class="eyebrow">${k}</span><span>${esc(v) || '—'}</span></div>`;
   root.innerHTML = `<div class="wrap">
     <section class="thanks" data-reveal="up">
       <span class="badge" aria-hidden="true">${icon('check')}</span>
       <span class="eyebrow">Requirement received</span>
       <h1>Thank you, ${esc(first)}.</h1>
-      <p>Your requirement is with us. We will review it and send you a quote. Nothing has been charged.</p>
+      <p>Your mobile number is verified and your requirement is with us. We will review it and prepare a quote. Nothing has been charged. Keep your tracking link: you approve the quote and pay there.</p>
     </section>
     <div class="conf-layout">
       <article class="conf-card" data-reveal="left">
@@ -54,7 +55,8 @@ Rana.ready(() => {
           </ol>
         </div>
         <div class="conf-actions">
-          <a class="btn btn-primary btn-block" href="/track.html?req=${encodeURIComponent(order.requisition_no)}${order.access_token ? `&t=${order.access_token}` : ''}">Track this requirement ${icon('arrow')}</a>
+          <a class="btn btn-primary btn-block" href="${trackUrl}">Track &amp; approve your quote ${icon('arrow')}</a>
+          <button class="btn btn-secondary btn-block" type="button" id="copy-btn">Copy your tracking link</button>
           <button class="btn btn-secondary btn-block" type="button" id="print-btn">${icon('download')} Download requirement (PDF)</button>
           <a class="btn btn-ghost btn-block" href="/catalog.html">Back to catalog</a>
         </div>
@@ -62,5 +64,9 @@ Rana.ready(() => {
     </div>
   </div>`;
   $('#print-btn').addEventListener('click', () => window.print());
+  $('#copy-btn').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(location.origin + trackUrl); Rana.toast('Tracking link copied'); }
+    catch (e) { window.prompt('Copy your tracking link:', location.origin + trackUrl); }
+  });
   reveal();
 });

@@ -6,6 +6,8 @@ const { readCustomer } = require('../middleware/customer');
 const { limit } = require('../lib/ratelimit');
 const { notify } = require('../lib/notify');
 const O = require('../lib/orders');
+const otp = require('../lib/otp');
+const { normalizePhone } = require('../lib/phone');
 
 const router = express.Router();
 
@@ -36,15 +38,15 @@ router.post('/', limit({ name: 'order-submit', windowMs: 60 * 60 * 1000, max: 20
   try {
     const b = req.body || {};
     const contact_name = O.clean(b.contact_name, 100);
-    const phone = O.clean(b.phone, 20);
+    const phone = normalizePhone(b.phone);
     const address = O.clean(b.address, 500);
     const org_name = O.clean(b.org_name, 150);
     const instructions = O.clean(b.instructions, 1000);
     const gstin = O.clean(b.gstin, 15).toUpperCase();
     const delivery_date = O.clean(b.delivery_date, 10);
 
-    if (!contact_name || !phone || !address) return res.status(400).json({ error: 'Contact name, phone, and address are required.' });
-    if (phone.replace(/\D/g, '').length < 10) return res.status(400).json({ error: 'Enter a phone number with at least 10 digits.' });
+    if (!contact_name || !address) return res.status(400).json({ error: 'Contact name and address are required.' });
+    if (!phone) return res.status(400).json({ error: 'Enter a valid 10-digit Indian mobile number.' });
     if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) return res.status(400).json({ error: 'GSTIN should be 15 letters and digits.' });
     if (delivery_date && !/^\d{4}-\d{2}-\d{2}$/.test(delivery_date)) return res.status(400).json({ error: 'Delivery date is not valid.' });
 
@@ -60,6 +62,8 @@ router.post('/', limit({ name: 'order-submit', windowMs: 60 * 60 * 1000, max: 20
 
     const method = O.METHODS.includes(b.payment_method) ? b.payment_method : 'cod';
     const { items: resolved, total } = recalcAndValidate([...merged.values()]);
+    // Mobile OTP: the buyer must have verified this exact number (single-use proof, valid 15 minutes).
+    if (!otp.consume(b.verification_id, phone, 'order')) return res.status(403).json({ error: 'Please verify your mobile number with the code we send you.' });
     const customer = readCustomer(req);
     const access_token = O.newToken();
 
@@ -78,6 +82,8 @@ router.post('/', limit({ name: 'order-submit', windowMs: 60 * 60 * 1000, max: 20
         throw e;
       }
     }
+
+    db.prepare('UPDATE orders SET phone_verified = 1 WHERE requisition_no = ?').run(requisition_no);
 
     notify(`New requirement ${requisition_no} from ${org_name || contact_name}`,
       `${contact_name} (${phone}) sent a requirement.\n\n${resolved.map((i) => `${i.name}: ${i.qty} ${i.unit} for ${i.headcount} people`).join('\n')}\n\nIndicative total: ₹${total}\nOpen the admin panel to send a quote.`);

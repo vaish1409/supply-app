@@ -4,6 +4,7 @@ const buckets = new Map();
 
 function limit({ name, windowMs, max, message }) {
   return (req, res, next) => {
+    if (process.env.NODE_ENV === 'test') return next(); // tests make many requests from one IP
     const key = `${name}:${req.ip}`;
     const now = Date.now();
     let b = buckets.get(key);

@@ -31,16 +31,12 @@ function parse(row) {
 const getById = (id) => parse(db.prepare('SELECT * FROM orders WHERE id = ?').get(id));
 const getByReq = (req) => parse(db.prepare('SELECT * FROM orders WHERE requisition_no = ?').get(clean(req, 40).toUpperCase()));
 
-/** A customer proves it is their order with the secret link token, or with the phone number they ordered with. */
+/** A customer proves it is their order with the secret link token. (A phone number is not a secret, so it is never enough;
+ *  buyers who lost the link get it back by verifying their number with an OTP: POST /api/track/find.) */
 function authorize(order, creds) {
   if (!order) return false;
-  const { token, phone } = creds || {};
-  if (token && order.access_token && safeEqual(token, order.access_token)) return true;
-  if (phone) {
-    const a = last10(phone);
-    return a.length === 10 && a === last10(order.phone);
-  }
-  return false;
+  const { token } = creds || {};
+  return Boolean(token && order.access_token && safeEqual(token, order.access_token));
 }
 
 const paymentsFor = (orderId) => db.prepare('SELECT * FROM payments WHERE order_id = ? ORDER BY id').all(orderId);
@@ -149,7 +145,7 @@ function publicView(order) {
 /** The admin's full view of an order. */
 function adminView(order) {
   const base = publicView(order);
-  return { ...base, id: order.id, access_token: order.access_token, customer_id: order.customer_id,
+  return { ...base, id: order.id, phone_verified: !!order.phone_verified, access_token: order.access_token, customer_id: order.customer_id,
     payments_all: paymentsFor(order.id), total: order.total, items_raw: order.items, updated_at: order.updated_at };
 }
 

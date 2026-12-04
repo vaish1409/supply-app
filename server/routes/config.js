@@ -25,6 +25,7 @@ router.get('/admin', requireAdmin, (req, res) => {
     webhook_url: `${base}/api/razorpay/webhook`,
     public_url: base,
     email_alerts: notify.enabled(),
+    otp_provider: cfg.otp.provider,
     production: cfg.isProd,
   });
 });

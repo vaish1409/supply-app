@@ -9,14 +9,16 @@ Rana.ready(() => {
   const field = (id, label, attrs = '', extra = '') => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" name="${id.replace(/^a-/, '')}" ${attrs}>${extra}</div>`;
 
   function authScreen(tab, error) {
-    const login = tab !== 'register';
+    const reset = tab === 'reset', login = tab !== 'register' && !reset;
     root.innerHTML = `<div class="wrap"><div class="lookup" data-reveal="up">
       <span class="eyebrow">Your account</span>
-      <h1>${login ? 'Welcome back.' : 'Create your account.'}</h1>
-      <p class="muted">${login ? 'Log in to see your requirements and skip retyping delivery details.' : 'Save your delivery details and see all your requirements in one place.'} You can also order without an account.</p>
-      <div class="auth-tabs" role="tablist"><button class="chip${login ? ' active' : ''}" role="tab" aria-selected="${login}" data-tab="login" type="button">Log in</button><button class="chip${login ? '' : ' active'}" role="tab" aria-selected="${!login}" data-tab="register" type="button">Create account</button></div>
+      <h1>${reset ? 'Reset your password.' : login ? 'Welcome back.' : 'Create your account.'}</h1>
+      <p class="muted">${reset ? 'We will text a code to your registered mobile number, then you can choose a new password.' : login ? 'Log in to see your requirements and skip retyping delivery details.' : 'We confirm your mobile number with a one-time code. An account saves your delivery details and keeps all your requirements in one place.'} ${reset ? '' : 'You can also order without an account.'}</p>
+      ${reset ? '' : `<div class="auth-tabs" role="tablist"><button class="chip${login ? ' active' : ''}" role="tab" aria-selected="${login}" data-tab="login" type="button">Log in</button><button class="chip${login ? '' : ' active'}" role="tab" aria-selected="${!login}" data-tab="register" type="button">Create account</button></div>`}
       <form id="auth-form" class="form-card" novalidate>
-        ${login ? `
+        ${reset ? `
+          ${field('a-phone', 'Mobile number', 'type="tel" inputmode="tel" autocomplete="tel" required')}
+          ${field('a-password', 'New password (8+ characters)', 'type="password" autocomplete="new-password" minlength="8" required')}` : login ? `
           ${field('a-phone', 'Phone number', 'type="tel" inputmode="tel" autocomplete="tel" required')}
           ${field('a-password', 'Password', 'type="password" autocomplete="current-password" required')}`
         : `
@@ -30,7 +32,9 @@ Rana.ready(() => {
             <div class="field full"><label for="a-address">Delivery address</label><textarea class="input" id="a-address" name="address" rows="2" autocomplete="street-address"></textarea></div>
           </div>`}
         <div class="form-error" id="a-error" role="alert"${error ? '' : ' hidden'}>${esc(error || '')}</div>
-        <button class="btn btn-primary btn-block" type="submit" style="margin-top:20px">${login ? 'Log in' : 'Create account'} ${icon('arrow')}</button>
+        <button class="btn btn-primary btn-block" type="submit" style="margin-top:20px">${reset ? 'Verify mobile & set password' : login ? 'Log in' : 'Verify mobile & create account'} ${icon('arrow')}</button>
+        ${login ? '<p style="margin-top:14px;text-align:center"><button class="linkbtn" type="button" data-tab="reset">Forgot your password?</button></p>' : ''}
+        ${reset ? '<p style="margin-top:14px;text-align:center"><button class="linkbtn" type="button" data-tab="login">Back to log in</button></p>' : ''}
       </form>
     </div></div>`;
     Rana.reveal(root);
@@ -40,6 +44,18 @@ Rana.ready(() => {
       const f = e.currentTarget, btn = $('button[type=submit]', f), data = Object.fromEntries(new FormData(f).entries());
       btn.disabled = true;
       try {
+        if (reset) {
+          if (String(data.password || '').length < 8) throw new Error('Choose a password with at least 8 characters.');
+          let vid; try { vid = await Rana.verifyPhone(data.phone, 'reset'); } catch (x) { btn.disabled = false; return; }
+          await api.request('POST', '/api/customers/reset', { phone: data.phone, password: data.password, verification_id: vid });
+          toast('Password updated. Please log in.'); authScreen('login'); return;
+        }
+        if (!login) {
+          if (!String(data.name || '').trim()) throw new Error('Please enter your name.');
+          if (String(data.password || '').length < 8) throw new Error('Choose a password with at least 8 characters.');
+          let vid; try { vid = await Rana.verifyPhone(data.phone, 'register'); } catch (x) { btn.disabled = false; return; } // dialog closed
+          data.verification_id = vid;
+        }
         const r = await api.request('POST', login ? '/api/customers/login' : '/api/customers/register', data);
         account.save(r.token, r.customer);
         home();

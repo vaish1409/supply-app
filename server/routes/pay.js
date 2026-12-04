@@ -19,7 +19,7 @@ const NOT_FOUND = "We couldn't find a requirement with those details.";
 function load(req, res) {
   const b = req.body || {};
   const order = O.getByReq(b.req);
-  if (!O.authorize(order, { token: b.token, phone: b.phone })) { res.status(404).json({ error: NOT_FOUND }); return null; }
+  if (!O.authorize(order, { token: b.token })) { res.status(404).json({ error: NOT_FOUND }); return null; }
   return order;
 }
 

@@ -82,7 +82,7 @@
     document.title = (todo ? `(${todo}) ` : '') + 'Admin — Rana Catalogue';
     const tab = (id, label, badge) => `<button class="adm-tab" role="tab" data-tab="${id}" aria-selected="${S.tab === id}">${label}${badge ? `<span class="count">${badge}</span>` : ''}</button>`;
     root.innerHTML = `<header class="adm-top"><div class="wrap adm-bar">
-        <a class="brand" href="/admin.html"><span class="brand-mark">R</span><span class="brand-text"><span class="brand-name">Rana Catalogue</span><span class="brand-sub">Admin</span></span></a>
+        <a class="brand" href="./"><span class="brand-mark">R</span><span class="brand-text"><span class="brand-name">Rana Catalogue</span><span class="brand-sub">Admin</span></span></a>
         <nav class="adm-tabs" role="tablist" aria-label="Admin sections">${tab('orders', 'Orders', todo)}${tab('catalog', 'Catalog')}${tab('customers', 'Customers')}${tab('settings', 'Settings')}</nav>
         <div class="adm-right"><a class="btn btn-ghost btn-sm" href="/" target="_blank" rel="noopener">View site</a><button class="btn btn-secondary btn-sm" id="logout" type="button">Log out</button></div>
       </div></header>
@@ -254,7 +254,7 @@
         ${o.status === 'changes_requested' ? `<section class="dr-sec alert"><h3>Customer asked for changes</h3><p style="white-space:pre-wrap">${esc(o.change_request)}</p><p class="muted" style="font-size:13px;margin-top:6px">Revise the quote below and send it again.</p></section>` : ''}
         <section class="dr-sec"><h3>Customer</h3><div class="kv2">
           ${row('Organisation', o.org_name)}${row('Contact', o.contact_name)}
-          <div><span class="eyebrow">Phone</span><a href="tel:${esc(o.phone)}" style="text-decoration:underline">${esc(o.phone)}</a></div>${row('GSTIN', o.gstin)}
+          <div><span class="eyebrow">Phone</span><a href="tel:+91${esc(o.phone)}" style="text-decoration:underline">+91 ${esc(o.phone)}</a>${o.phone_verified ? ' <span class="pill pill--olive" title="The buyer confirmed this number with an SMS code">OTP verified</span>' : ''}</div>${row('GSTIN', o.gstin)}
           ${row('Delivery address', o.address, true)}${row('Requested delivery', o.delivery_date ? fmtD(o.delivery_date) : '')}${row('Sent', fmtDT(o.created_at))}
           ${o.instructions ? row('Special instructions', o.instructions, true) : ''}</div></section>
         <section class="dr-sec"><h3>Requested items</h3>
@@ -296,7 +296,7 @@
     }
     if (act === 'status' || act === 'status-set') {
       const status = act === 'status' ? el.dataset.status : $('#st-sel').value;
-      if (status === 'cancelled' && !confirm('Cancel this requirement?')) return;
+      if (status === 'cancelled' && !confirm(o.paid_total > 0 ? 'Cancel this requirement? The buyer already paid ' + money2(o.paid_total) + '. Refund online payments from the Razorpay dashboard.' : 'Cancel this requirement?')) return;
       if (await mutate(el, () => api('PATCH', `/api/orders/${o.id}/status`, { status }), '#st-err')) toast(`Status: ${LABEL[status] || status}`);
     }
   }
@@ -381,6 +381,10 @@
         <div class="copybox"><span style="flex:1">${esc(a.webhook_url || '')}</span><button class="btn btn-secondary btn-sm" type="button" id="copy-wh">Copy</button></div>
         ${https ? '' : '<p style="margin-top:10px;color:var(--brick)">Razorpay can only reach a public https address. This one will work once the site is live on your domain.</p>'}
         <p style="margin-top:10px">Keep <b>automatic capture</b> on in Razorpay (Settings → Payment capture), otherwise payments are refunded after a few days.</p></section>
+      <section class="panel-card"><h2>Mobile verification (OTP)</h2>
+        <div class="kvline"><span>SMS provider</span><b>${a.otp_provider === 'msg91' ? 'MSG91 (real SMS)' : a.otp_provider === 'console' ? 'Console (testing only)' : esc(a.otp_provider || '—')}</b></div>
+        <div class="kvline"><span>Server mode</span><b>${a.production ? 'Production' : 'Development'}</b></div>
+        ${a.otp_provider === 'console' ? '<p style="margin-top:12px;color:var(--brick)">Codes are only printed in the server log, so customers cannot receive them. Set <b>OTP_PROVIDER=msg91</b> with <b>MSG91_AUTH_KEY</b> and <b>MSG91_TEMPLATE_ID</b> before real customers use the site.</p>' : ''}</section>
       <section class="panel-card"><h2>Email alerts</h2>
         <div class="kvline"><span>New requirement, approval and payment emails</span><b>${a.email_alerts ? 'On' : 'Off'}</b></div>
         ${a.email_alerts ? '' : '<p style="margin-top:12px">Optional. Set <b>SMTP_HOST</b>, <b>SMTP_USER</b>, <b>SMTP_PASS</b> and <b>NOTIFY_EMAIL_TO</b> on the server (AWS SES SMTP works). This panel also shows a count of new requirements and refreshes every minute.</p>'}</section>

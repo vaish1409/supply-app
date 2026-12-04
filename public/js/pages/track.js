@@ -23,28 +23,40 @@ Rana.ready(async () => {
   const METHOD = { cod: 'Cash on delivery', online: 'Pay online', advance: 'Advance + balance' };
   const PURPOSE = { full: 'Full payment', advance: 'Advance', balance: 'Balance' };
 
-  /* ---------- lookup form ---------- */
+  /* ---------- lost your link? find requirements with a mobile OTP ---------- */
   function renderLookup(error) {
+    let mine = [];
+    try { mine = JSON.parse(localStorage.getItem('rana.mine') || '[]'); } catch (e) { /* ignore */ }
+    const link = (no, t) => `/track.html?req=${encodeURIComponent(no)}&t=${encodeURIComponent(t)}`;
     root.innerHTML = `<div class="wrap"><div class="lookup" data-reveal="up">
       <span class="eyebrow">Track a requirement</span>
       <h1>Where is my requirement?</h1>
-      <p class="muted">Enter the requirement number from your confirmation and the phone number you used.</p>
+      <p class="muted">Open the tracking link we gave you. Lost it? Enter your mobile number and we will text you a code, then show your requirements.</p>
+      ${mine.length ? `<div class="panel-card" style="margin-bottom:20px"><div class="panel-head"><h2>On this device</h2></div>${mine.slice(0, 6).map((m) => `<a class="order-row" href="${link(m.no, m.t)}"><span><b>${esc(m.no)}</b></span><span></span><b>Open</b></a>`).join('')}</div>` : ''}
       <form id="lookup-form" class="form-card" novalidate>
-        <div class="field"><label for="l-req">Requirement number</label><input class="input" id="l-req" name="req" placeholder="REQ-12345678" autocapitalize="characters" autocomplete="off" required></div>
-        <div class="field"><label for="l-phone">Phone number</label><input class="input" id="l-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required></div>
+        <div class="field"><label for="l-phone">Mobile number</label><input class="input" id="l-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile number" required></div>
         <div class="form-error" id="l-error" role="alert"${error ? '' : ' hidden'}>${esc(error || '')}</div>
-        <button class="btn btn-primary btn-block" type="submit">Track requirement ${icon('arrow')}</button>
+        <button class="btn btn-primary btn-block" type="submit">Send code ${icon('arrow')}</button>
       </form>
+      <div id="find-list"></div>
       <p class="muted" style="margin-top:20px">Have an account? <a href="/account.html" style="text-decoration:underline">Log in</a> to see all your requirements.</p>
     </div></div>`;
     Rana.reveal(root);
     $('#lookup-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const f = e.currentTarget, btn = $('button', f);
-      creds = { req: f.req.value.trim().toUpperCase(), phone: f.phone.value.trim() };
+      const f = e.currentTarget, btn = $('button', f), err = $('#l-error'); err.hidden = true;
+      const phone = f.phone.value.trim();
+      if (phone.replace(/\D/g, '').length < 10) { err.textContent = 'Enter your 10-digit mobile number.'; err.hidden = false; return; }
       btn.disabled = true;
-      try { view = await post('/api/track/lookup'); try { sessionStorage.setItem(SS, JSON.stringify(creds)); } catch (x) { /* ignore */ } render(); startPolling(); }
-      catch (ex) { btn.disabled = false; const err = $('#l-error'); err.textContent = ex.message; err.hidden = false; }
+      try {
+        let vid;
+        try { vid = await Rana.verifyPhone(phone, 'lookup'); } catch (x) { btn.disabled = false; return; } // dialog closed
+        const r = await api.request('POST', '/api/track/find', { phone, verification_id: vid });
+        $('#find-list').innerHTML = r.orders.length
+          ? `<div class="panel-card" style="margin-top:20px"><div class="panel-head"><h2>Your requirements</h2></div>${r.orders.map((o) => `<a class="order-row" href="${link(o.requisition_no, o.access_token)}"><span><b>${esc(o.requisition_no)}</b><small class="muted">${fmtDate(o.created_at)}</small></span><span class="pill pill--${PILL[o.status] || 'sand'}">${LABEL[o.status] || esc(o.status)}</span><b>${money2(o.total)}</b></a>`).join('')}</div>`
+          : '<p class="muted" style="margin-top:20px">No requirements were found for this number.</p>';
+        btn.disabled = false;
+      } catch (ex) { btn.disabled = false; err.textContent = ex.message; err.hidden = false; }
     });
   }
 

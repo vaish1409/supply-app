@@ -1,27 +1,37 @@
 // Customer-facing: look up a requirement, approve / question / cancel the quote.
-// A customer proves it is theirs with the secret link token, or with REQ number + the phone they ordered with.
+// A customer proves a requirement is theirs with its secret link token. Lost the link? Verify the phone number by OTP (/find).
 const express = require('express');
 const db = require('../db');
 const { limit } = require('../lib/ratelimit');
 const { notify } = require('../lib/notify');
 const rz = require('../lib/razorpay');
 const O = require('../lib/orders');
+const otp = require('../lib/otp');
+const { normalizePhone } = require('../lib/phone');
 
 const router = express.Router();
 router.use(limit({ name: 'track', windowMs: 15 * 60 * 1000, max: 120 }));
 
-const NOT_FOUND = "We couldn't find a requirement with those details. Check the number and the phone you ordered with.";
+const NOT_FOUND = "We couldn't find that requirement. Open the link we gave you, or find it again with your mobile number.";
 
 function load(req, res) {
   const b = req.body || {};
   const order = O.getByReq(b.req);
-  if (!O.authorize(order, { token: b.token, phone: b.phone })) {
+  if (!O.authorize(order, { token: b.token })) {
     res.status(404).json({ error: NOT_FOUND });
     return null;
   }
   return order;
 }
 const touch = (id, sql, ...args) => db.prepare(`UPDATE orders SET ${sql}, updated_at = datetime('now') WHERE id = ?`).run(...args, id);
+
+// Lost the link? Prove the mobile number with an OTP and get your requirements (with their links) back.
+router.post('/find', (req, res) => {
+  const phone = normalizePhone(req.body && req.body.phone);
+  if (!phone || !otp.consume(req.body.verification_id, phone, 'lookup')) return res.status(403).json({ error: 'Please verify your mobile number first.' });
+  const rows = db.prepare('SELECT * FROM orders WHERE phone = ? ORDER BY id DESC LIMIT 50').all(phone).map(O.parse);
+  res.json({ orders: rows.map((o) => ({ requisition_no: o.requisition_no, status: o.status, total: o.quote ? o.quote.total : o.total, created_at: o.created_at, access_token: o.access_token })) });
+});
 
 router.post('/lookup', (req, res) => {
   const order = load(req, res); if (!order) return;

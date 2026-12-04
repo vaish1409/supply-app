@@ -113,9 +113,16 @@
   const account = {
     token: () => accRead().token || null,
     info: () => accRead().customer || null,
-    save(token, customer) { memAcc = { token, customer }; try { localStorage.setItem(ACC_KEY, JSON.stringify(memAcc)); } catch (e) { /* ignore */ } },
-    clear() { memAcc = {}; try { localStorage.removeItem(ACC_KEY); } catch (e) { /* ignore */ } }
+    customer: () => accRead().customer || null,
+    headers() { const t = accRead().token; return t ? { Authorization: 'Bearer ' + t } : {}; },
+    save(token, customer) { memAcc = { token, customer }; try { localStorage.setItem(ACC_KEY, JSON.stringify(memAcc)); } catch (e) { /* ignore */ } paintAccount(); },
+    clear() { memAcc = {}; try { localStorage.removeItem(ACC_KEY); } catch (e) { /* ignore */ } paintAccount(); }
   };
+  // Keeps the header's login button in step with the login state (first name, or "Log in").
+  function paintAccount() {
+    const c = account.info();
+    $$('[data-acct]').forEach((a) => { a.textContent = c ? String(c.name).split(' ')[0] : 'Log in'; });
+  }
 
   /* ---------- requirement store (localStorage, in-memory fallback) ---------- */
   const KEY = 'rana.requirement.v1';
@@ -408,6 +415,55 @@
     return { open, close };
   })();
 
+
+  /* ---------- JSON helpers (thin aliases over api.request, which also sends the customer token) ---------- */
+  api.get = (path) => api.request('GET', path);
+  api.post = (path, body) => api.request('POST', path, body);
+  api.send = (method, path, body) => api.request(method, path, body);
+  // CSP forbids inline onclick handlers, so "Try again" buttons use data-reload instead.
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) location.reload(); });
+
+  /* ---------- mobile OTP dialog ---------- */
+  // Rana.verifyPhone(phone, 'order' | 'lookup') -> Promise<verification_id>. Rejects if the buyer closes the dialog.
+  function verifyPhone(phone, purpose) {
+    return new Promise((resolve, reject) => {
+      const prev = document.activeElement;
+      const scrim = document.createElement('div'); scrim.className = 'modal-scrim';
+      scrim.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="otp-t">
+        <button class="modal-x" type="button" data-x aria-label="Close">${icon('close')}</button>
+        <span class="eyebrow">Verify your mobile</span><h2 id="otp-t">Enter the code we sent you</h2>
+        <p class="modal-sub" data-sub>Sending a 6-digit code…</p>
+        <div class="field"><label for="otp-in">6-digit code</label><input class="input otp-input" id="otp-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······" disabled></div>
+        <div class="field-error" data-err role="alert"></div>
+        <button class="btn btn-primary btn-block" type="button" data-go disabled>Verify</button>
+        <p class="modal-foot"><button class="linkbtn" type="button" data-resend disabled>Resend code</button></p></div>`;
+      document.body.appendChild(scrim); requestAnimationFrame(() => scrim.classList.add('open'));
+      const q = (s) => scrim.querySelector(s), input = q('#otp-in'), go = q('[data-go]'), rs = q('[data-resend]'), err = q('[data-err]');
+      let timer = null, done = false;
+      const close = (ok, val) => { if (done) return; done = true; clearInterval(timer); scrim.classList.remove('open'); setTimeout(() => scrim.remove(), 250); if (prev && prev.focus) prev.focus(); ok ? resolve(val) : reject(new Error('cancelled')); };
+      const countdown = (s) => { clearInterval(timer); rs.disabled = true; const t = () => { if (s <= 0) { clearInterval(timer); rs.disabled = false; rs.textContent = 'Resend code'; } else rs.textContent = `Resend code in ${s--}s`; }; t(); timer = setInterval(t, 1000); };
+      const send = async () => {
+        err.textContent = ''; input.disabled = true; go.disabled = true;
+        try {
+          const r = await api.post('/api/otp/send', { phone, purpose });
+          q('[data-sub]').innerHTML = `We sent a code to <b>${esc(r.sent_to)}</b>. It is valid for ${Math.round(r.expires_in / 60)} minutes.`;
+          input.disabled = false; go.disabled = false; input.focus(); countdown(r.resend_in || 30);
+        } catch (e) { q('[data-sub]').textContent = 'We could not send the code.'; err.textContent = e.message; rs.disabled = false; rs.textContent = 'Try again'; }
+      };
+      const verify = async () => {
+        const code = input.value.trim(); if (!/^\d{6}$/.test(code)) { err.textContent = 'Enter the 6-digit code.'; return; }
+        go.disabled = true; go.textContent = 'Verifying…'; err.textContent = '';
+        try { const r = await api.post('/api/otp/verify', { phone, purpose, code }); close(true, r.verification_id); }
+        catch (e) { err.textContent = e.message; go.disabled = false; go.textContent = 'Verify'; input.select(); }
+      };
+      go.addEventListener('click', verify); rs.addEventListener('click', send);
+      input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, ''); if (input.value.length === 6) verify(); });
+      scrim.addEventListener('click', (e) => { if (e.target === scrim || e.target.closest('[data-x]')) close(false); });
+      scrim.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(false); if (e.key === 'Enter') verify(); });
+      send();
+    });
+  }
+
   /* ---------- header & footer ---------- */
   const here = location.pathname.replace(/\/index\.html$/, '/');
   function headerHTML() {
@@ -448,7 +504,7 @@
         <div class="footer-col"><h4>Ordering</h4><a href="/#how">How it works</a><a href="/requirement.html">Request a quote</a><a href="/track.html">Track a requirement</a><a href="/#trust">Payment options</a></div>
         <div class="footer-col" id="contact"><h4>Contact</h4>${contact}</div>
       </div>
-      <div class="footer-bottom"><span>© ${new Date().getFullYear()} ${esc(CONFIG.name)}. All rights reserved.</span><a href="/admin.html">Admin panel →</a></div>
+      <div class="footer-bottom"><span>© ${new Date().getFullYear()} ${esc(CONFIG.name)}. All rights reserved.</span><span class="legal"><a href="/policies/terms">Terms</a><a href="/policies/privacy">Privacy</a><a href="/policies/refunds">Refunds</a><a href="/policies/shipping">Shipping</a></span></div>
     </div>`;
   }
   function contactHTML() {
@@ -481,5 +537,5 @@
 
   ready(() => { mountChrome(); reveal(); });
 
-  window.Rana = { CONFIG, $, $$, esc, reduce, ready, money, money2, fmt, plural, calc, qtyLabel, stepFor, icon, catMeta, api, account, store, countTo, autosize, reveal, carousel, toast, bumpReq, productCard, bindCards, setCardPeople, quickAdd };
+  window.Rana = { config: api.config(), CONFIG, $, $$, esc, reduce, ready, money, money2, fmt, plural, calc, qtyLabel, stepFor, icon, catMeta, api, account, store, verifyPhone, countTo, autosize, reveal, carousel, toast, bumpReq, productCard, bindCards, setCardPeople, quickAdd };
 })();

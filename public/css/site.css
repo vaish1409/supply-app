@@ -697,3 +697,21 @@ select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xml
   .panel-card{border:0;padding:0;break-inside:avoid}
   .wrap{padding:0}
 }
+
+/* ---------- OTP dialog (mobile verification) + footer legal links ---------- */
+.modal-scrim{position:fixed;inset:0;z-index:100;background:rgba(23,27,18,.55);display:grid;place-items:center;padding:16px;opacity:0;transition:opacity var(--dur-fast)}
+.modal-scrim.open{opacity:1}
+.modal{position:relative;width:min(440px,100%);background:var(--paper);border-radius:var(--r-card);box-shadow:var(--shadow-panel);padding:28px;transform:translateY(24px) scale(.97);transition:transform var(--dur-base) var(--ease-enter)}
+.modal-scrim.open .modal{transform:none}
+.modal h2{font:800 26px/30px var(--font-display);margin:6px 0 6px}
+.modal-sub{color:var(--muted);margin:0 0 16px}
+.modal-x{position:absolute;right:12px;top:12px;width:36px;height:36px;border:0;background:transparent;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.modal-x:hover{background:var(--khaki)}.modal-x .icon{width:18px;height:18px}
+.otp-input{text-align:center;letter-spacing:.5em;font:800 28px/34px var(--font-display);padding-left:.5em}
+.modal-foot{text-align:center;margin:14px 0 0}
+.linkbtn{background:none;border:0;color:var(--olive);text-decoration:underline;font-weight:600;cursor:pointer;padding:4px}
+.linkbtn:disabled{color:var(--muted);text-decoration:none;cursor:default}.linkbtn.danger{color:var(--brick)}
+.footer-bottom .legal{display:flex;gap:16px;flex-wrap:wrap}.footer-bottom .legal a{opacity:.85}.footer-bottom .legal a:hover{opacity:1;text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.modal,.modal-scrim{transition:none}}
+
+.nav-links a{white-space:nowrap}

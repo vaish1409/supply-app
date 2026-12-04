@@ -1,0 +1,5 @@
+# HTTPS certificates are issued and renewed automatically once {{DOMAIN}} points at this server.
+{{DOMAIN}} {
+	reverse_proxy 127.0.0.1:3000
+	header -Server
+}

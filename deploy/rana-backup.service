@@ -1,0 +1,6 @@
+[Unit]
+Description=Rana Catalogue backup
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rana/deploy/backup.sh

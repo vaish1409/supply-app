@@ -24,7 +24,7 @@ fi
 
 echo "==> App user, code and data folders"
 id rana >/dev/null 2>&1 || useradd --system --create-home --shell /usr/sbin/nologin rana
-if [ ! -d "$APP/.git" ]; then git clone --branch "$BRANCH" "$REPO_URL" "$APP"; else git -C "$APP" fetch origin && git -C "$APP" checkout "$BRANCH" && git -C "$APP" pull --ff-only; fi
+if [ ! -d "$APP/.git" ]; then git clone --branch "$BRANCH" "$REPO_URL" "$APP"; else sudo -u rana git -C "$APP" fetch origin && sudo -u rana git -C "$APP" checkout "$BRANCH" && sudo -u rana git -C "$APP" pull --ff-only; fi  # as the app user: git refuses a repo owned by someone else
 mkdir -p "$DATA/uploads" /var/backups/rana
 chown -R rana:rana "$APP" "$DATA"
 (cd "$APP" && sudo -u rana npm ci --omit=dev)

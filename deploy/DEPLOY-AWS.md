@@ -4,16 +4,37 @@ Your data lives in one SQLite file, so the right AWS home is **one always-on Lig
 
 You will do four things: **create the server → point your domain → run one script → connect Razorpay and SMS.** About 30 minutes. Never paste AWS or Razorpay secret keys into a chat; they go only on the server.
 
-## 1. Create the server
+## Start here: test for free first, then AWS, then buy the domain
+
+| Stage | Cost | What it proves |
+|---|---|---|
+| **A. On your own computer** | free | The whole site, quotes, and the Razorpay test payment window with your test keys |
+| **B. AWS test server, no domain** | uses your new-account AWS credits (Micro 1 GB is $7/month) | Real server, HTTPS, webhook, backups |
+| **C. Buy the domain** | domain price only | Switch the same server to your own address |
+
+### Stage A: try it on your own computer (free, about 15 minutes)
+1. Install **Node.js 22 (LTS)** from nodejs.org (accept the defaults).
+2. On the GitHub repo page choose **Code → Download ZIP** (or `git clone`), unzip it, and open a terminal in that folder.
+3. Run `npm install`.
+4. Copy `.env.example` to a new file named `.env`. In `.env` set `RAZORPAY_KEY_ID` (starts `rzp_test_`) and `RAZORPAY_KEY_SECRET` from Razorpay → Test Mode → Settings → API Keys. Leave the rest as it is.
+5. Run `npm start`, then open `http://localhost:3000`. The admin console is at `http://localhost:3000/admin-dev/` (user `admin`, password from `.env`).
+6. Place a test requirement. The OTP code is **printed in the terminal window**, not sent by SMS.
+7. In the admin console open the requirement → send a quote → **Open tracking page** → approve with *Pay online* → in Razorpay's test window choose UPI and enter `success@razorpay`.
+The webhook cannot reach your computer, so Stage A checks the in-browser confirmation only. Stage B checks the webhook.
+
+## 1. Create the server (Stage B)
 1. AWS Console → **Lightsail** → **Create instance**.
 2. Region **Mumbai (ap-south-1)**. Platform **Linux/Unix**, blueprint **OS Only → Ubuntu 24.04 LTS**.
-3. Plan: the smallest with **at least 1 GB RAM** (2 GB gives headroom). Name it `rana`. Create.
+3. Plan: **Micro, 1 GB RAM, with a public IPv4 address ($7/month)**. Do **not** pick the cheaper IPv6-only plans: GitHub, Razorpay and many phones need IPv4. Name it `rana`. Create. (Price from AWS's Lightsail bundles page; new AWS accounts get free credits, see the cost note below.)
 4. Instance → **Networking** tab:
    - **Create static IP** and attach it to the instance (so the address never changes).
    - **IPv4 Firewall**: keep SSH (22), add **HTTP (80)** and **HTTPS (443)**.
 5. Instance → **Snapshots** tab → turn on **Automatic snapshots** (a full-disk daily safety net, in addition to our own backups).
 
-## 2. Point your domain
+## 2. Point your domain (or use a free address for now)
+**No domain yet?** Use the static IP written with dashes plus `.sslip.io`. For IP `52.66.12.34` your address is `52-66-12-34.sslip.io`, and it already points at that IP. Use it as `DOMAIN=` in step 3. HTTPS certificates are normally issued for such names automatically. If the certificate fails, run `journalctl -u caddy -n 50` and send me the output; buying a domain is the fallback.
+
+**With a domain:**
 At your domain registrar (or Lightsail's DNS zone), create an **A record**: `shop` (or `@`) → the static IP. Wait until `https://yourdomain` resolves (a few minutes to an hour). HTTPS certificates are then issued and renewed automatically.
 
 ## 3. Install the app
@@ -70,3 +91,15 @@ Off-server backups (recommended): create an S3 bucket in Mumbai, an IAM user all
 - A requirement is private to its secret link; a phone number alone never opens one.
 - Payments are confirmed by Razorpay's signed result and by the signed webhook; amounts are checked on the server.
 - Server runs as an unprivileged user, firewall allows only 22/80/443, HTTPS is automatic.
+
+## Stage C: when you buy your domain
+1. At the registrar, add an **A record** for the name you want pointing at the same static IP.
+2. On the server run `sudo -i`, then `nano /etc/caddy/Caddyfile`. Change the address on the line ending in `{` (`52-66-12-34.sslip.io {`) to `shop.yourdomain.in {`, save, then `systemctl reload caddy`. HTTPS for the new name is issued automatically once the A record works.
+3. Edit `/etc/rana.env`: change `PUBLIC_URL=https://shop.yourdomain.in`, then `systemctl restart rana`.
+4. In Razorpay → Webhooks, change the webhook URL to `https://shop.yourdomain.in/api/razorpay/webhook`.
+5. Old tracking links on the sslip.io address stop working, so only share links made after the switch.
+
+## Cost notes
+- AWS needs a card to sign up. AWS says new accounts get **$100 in credits (up to $200 with activities) for six months** on its Free plan, and that Lightsail is covered by the Free Tier. Confirm on the signup screen that Lightsail is included. An older AWS account does not get these credits and pays the plan price.
+- Set a budget alert first: **Billing → Budgets → Create budget → Zero spend or a $5 monthly budget**.
+- If you stop testing, delete the instance and the static IP in Lightsail so nothing keeps billing.

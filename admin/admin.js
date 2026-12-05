@@ -402,7 +402,7 @@
     $('#copy-wh').addEventListener('click', async () => { try { await navigator.clipboard.writeText(a.webhook_url); toast('Webhook URL copied.'); } catch (e) { window.prompt('Copy this URL:', a.webhook_url); } });
     $('#pw-form').addEventListener('submit', async (e) => {
       e.preventDefault(); const err = $('#pw-err'); err.hidden = true;
-      try { await api('POST', '/api/auth/change-password', { current_password: $('#pw0').value, new_password: $('#pw1').value }); toast('Password changed.'); e.currentTarget.reset(); }
+      try { await api('POST', '/api/auth/change-password', { current_password: $('#pw0').value, new_password: $('#pw1').value }); toast('Password changed.'); $('#pw-form').reset(); }
       catch (ex) { err.textContent = ex.message; err.hidden = false; }
     });
   }

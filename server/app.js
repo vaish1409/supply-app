@@ -39,6 +39,7 @@ const uploadsDir = path.join(storageDir, 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 const app = express();
+app.set('query parser', 'simple'); // no nested query strings are used; skips the qs parser (which has a known DoS advisory)
 app.disable('x-powered-by');
 app.set('trust proxy', cfg.isProd ? 1 : false); // one proxy (Caddy / Render) in front in production
 

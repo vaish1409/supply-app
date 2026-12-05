@@ -103,3 +103,21 @@ Off-server backups (recommended): create an S3 bucket in Mumbai, an IAM user all
 - AWS needs a card to sign up. AWS says new accounts get **$100 in credits (up to $200 with activities) for six months** on its Free plan, and that Lightsail is covered by the Free Tier. Confirm on the signup screen that Lightsail is included. An older AWS account does not get these credits and pays the plan price.
 - Set a budget alert first: **Billing → Budgets → Create budget → Zero spend or a $5 monthly budget**.
 - If you stop testing, delete the instance and the static IP in Lightsail so nothing keeps billing.
+
+## Using Azure for Students instead of AWS
+The setup script works on **any Ubuntu 24.04 server with a public IPv4 address**, so Azure (or any other provider) works the same way.
+
+**What Azure for Students gives:** $100 of credit usable in the first 12 months, no credit card at sign-up, for full-time students aged 18+ verified through their college email. When the credit runs out the subscription is disabled instead of billing you.
+
+**Watch out:** many student subscriptions can only create servers in certain regions and sizes, and the allowed list differs per student. Before creating the server, open **Policy → Authoring → Assignments → "Allowed resource deployment regions"** and use one of those regions. Sizes that student users report working are `Standard_B2ats_v2`, `Standard_B2ts_v2` and `Standard_B2als_v2` (the old `B1s` is blocked). If you get a `RequestDisallowedByAzure` error, try another allowed region. 1 GB of RAM is enough for this app.
+
+1. Create the account at azure.microsoft.com/free/students (college email, no card).
+2. **Virtual machines → Create**: image **Ubuntu Server 24.04 LTS**, an allowed region and size (above), availability "No infrastructure redundancy required", authentication by **SSH key** (download the key file and keep it safe).
+3. **Networking:** keep the public IP, and allow inbound **SSH (22), HTTP (80) and HTTPS (443)**.
+4. When the VM is created: VM → **Properties** → under *Public IP address\DNS name label* click the IP → enter a **DNS name label** (for example `ranacat`) → Save. Back on the VM **Overview** you will see the full DNS name (it looks like `ranacat.<region>.cloudapp.azure.com`). That free name is your `DOMAIN`.
+5. Connect with SSH from your computer: `ssh -i yourkey.pem azureuser@<the VM's IP>`.
+6. Run the same three commands as in step 3 above, with `DOMAIN=<that DNS name>`.
+7. Continue from step 4 (settings, Razorpay, MSG91) exactly as for AWS.
+When you later get a real domain, follow Stage C.
+
+**GitHub Student Developer Pack** (education.github.com/pack) has also listed a free domain for a year (Namecheap `.me`, Name.com, `.TECH`), which could replace buying one. Offers change, so check the pack page.
